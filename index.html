@@ -1,0 +1,3089 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kontur</title>
+<meta name="theme-color" content="#262a33">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/paper.js/0.12.18/paper-core.min.js"></script>
+<style>
+  :root{--bg:#1e2128;--panel:#262a33;--panel2:#2f3440;--line:#3a4050;--txt:#e6e8ee;--mut:#9aa1b2;--acc:#4f8cff;--snap:#ff2fa8}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;user-select:none}
+  #app{display:grid;grid-template-rows:44px 1fr;height:100%}
+  header{display:flex;align-items:center;gap:4px;padding:0 10px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto}
+  header .brand{font-weight:700;margin-right:8px;white-space:nowrap}
+  header .sep{width:1px;height:22px;background:var(--line);margin:0 5px;flex:none}
+  header .sp{flex:1}
+  button,.btn{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:5px 9px;font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  button:hover,.btn:hover{border-color:#5a6274}
+  button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+  #main{display:grid;grid-template-columns:50px 1fr 256px;min-height:0}
+  #tools{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:3px;overflow-y:auto}
+  #tools button{width:38px;height:36px;padding:0;justify-content:center;flex:none}
+  #tools .tsep{width:28px;height:1px;background:var(--line);margin:3px 0;flex:none}
+  #tools svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  #stage{position:relative;overflow:hidden;background:#f4f5f8}
+  #svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  #rulerX,#rulerY{position:absolute;left:0;top:0;cursor:default}
+  #rulerX{cursor:ns-resize}#rulerY{cursor:ew-resize}
+  #rulerCorner{position:absolute;left:0;top:0;width:18px;height:18px;background:#2a2e38;border-right:1px solid #444b5a;border-bottom:1px solid #444b5a}
+  #props{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:4px 0 20px}
+  details{border-bottom:1px solid var(--line);padding:0 12px}
+  summary{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--mut);padding:9px 0;cursor:pointer;list-style:none;display:flex;justify-content:space-between}
+  summary::after{content:"▾"}details:not([open]) summary::after{content:"▸"}
+  details>div{padding-bottom:10px}
+  .row{display:flex;align-items:center;gap:7px;margin-bottom:7px}
+  .row label{flex:1}
+  .row .val{width:34px;text-align:right;color:var(--mut)}
+  input[type=color]{width:34px;height:24px;border:1px solid var(--line);border-radius:5px;background:none;padding:1px;cursor:pointer;flex:none}
+  input[type=range]{width:100%;accent-color:var(--acc)}
+  input[type=number],input[type=text].f,select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:5px;padding:3px 5px;font:inherit;min-width:0}
+  input[type=number]{width:62px}
+  select{flex:1}
+  .chk{display:flex;align-items:center;gap:4px;color:var(--mut);font-size:12px}
+  .tf{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 6px;align-items:center;margin-bottom:7px}
+  .tf span{color:var(--mut);font-size:12px}
+  .tf input{width:100%}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:5px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+  .grid2 button,.grid3 button,.grid4 button{justify-content:center;padding:5px 3px}
+  .grid3 svg,.grid4 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6}
+  .help{color:var(--mut);font-size:12px;line-height:1.7}
+  .help kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 4px;font:11px ui-monospace,monospace;color:var(--txt)}
+  .layer{display:flex;align-items:center;gap:4px;padding:3px 4px;border-radius:5px;cursor:pointer;margin-bottom:2px}
+  .layer:hover{background:var(--panel2)}
+  .layer.active{background:#33405c}
+  .layer button{padding:1px 5px;font-size:12px;background:none;border-color:transparent}
+  .layer .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .layer .dot{width:8px;height:8px;border-radius:2px;background:var(--acc);visibility:hidden}
+  .layer .dot.show{visibility:visible}
+  .layer input{width:100%}
+  .hide{display:none!important}
+  .selbox{fill:none;stroke:var(--acc)}
+  .handle{fill:#fff;stroke:var(--acc)}
+  .rothandle{fill:#fff;stroke:var(--acc);cursor:grab}
+  .cwidget{fill:#fff;stroke:var(--acc);cursor:pointer}
+  .cwidget:hover{fill:#dbe7ff}
+  .marquee{fill:rgba(79,140,255,.1);stroke:var(--acc)}
+  .dnode{stroke:var(--acc);cursor:move}
+  .dhandle{fill:var(--acc);stroke:#fff;cursor:pointer}
+  #textInput{position:absolute;display:none;border:1px dashed var(--acc);background:rgba(255,255,255,.85);outline:none;padding:0 2px;margin:0;min-width:40px;color:#111;resize:none;overflow:hidden;white-space:pre;line-height:1.2;box-sizing:content-box}
+  .doc{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:6px}
+  .doc:hover{background:var(--panel2)}
+  .doc .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .doc .dt{color:var(--mut);font-size:11px}
+  #hint{position:absolute;left:26px;bottom:8px;color:#5d6375;font-size:12px;pointer-events:none;background:rgba(255,255,255,.85);padding:3px 8px;border-radius:5px}
+  #modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:10}
+  #modal .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(720px,92vw);padding:16px;display:flex;flex-direction:column;gap:10px}
+  #modal textarea{width:100%;height:50vh;background:#14161b;color:#cfe3ff;border:1px solid var(--line);border-radius:6px;font:12px ui-monospace,monospace;padding:10px;resize:vertical;user-select:text}
+  #modal .acts{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+  #modal .acts span{flex:1;color:var(--mut);font-size:12px}
+  #fileIn{display:none}
+  .swg{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+  .sw{aspect-ratio:1;border-radius:4px;border:1px solid rgba(255,255,255,.18);cursor:pointer;position:relative}
+  .sw.cur{outline:2px solid var(--acc);outline-offset:1px}
+  .sw.curS::after{content:"";position:absolute;inset:3px;border:2px solid var(--acc);border-radius:2px}
+  .mdl.float{background:none;pointer-events:none;align-items:flex-start;justify-content:flex-end;padding:56px 270px 0 0}
+  .mdl.float .box{pointer-events:auto;width:310px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  .mdl{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:15}
+  .mdl .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(1000px,95vw);max-height:94vh;padding:16px;display:flex;flex-direction:column;gap:10px}
+  .tracewrap{display:grid;grid-template-columns:1fr 250px;gap:14px;min-height:0}
+  .tprev{position:relative;background:#fff;background-image:linear-gradient(45deg,#e8e8e8 25%,transparent 25%,transparent 75%,#e8e8e8 75%),linear-gradient(45deg,#e8e8e8 25%,transparent 25%,transparent 75%,#e8e8e8 75%);background-size:16px 16px;background-position:0 0,8px 8px;border-radius:6px;height:62vh;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .tprev svg,.tprev img{max-width:100%;max-height:100%;width:100%;height:100%}
+  .tprev img{position:absolute;inset:0;object-fit:contain;opacity:0;pointer-events:none}
+  .tprev.cmp img{opacity:1}
+  #traceBusy{position:absolute;top:8px;right:10px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:3px 8px;border-radius:4px;display:none}
+  .topts .row{margin-bottom:9px}
+  .mdl .acts{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+  .mdl .acts span{flex:1;color:var(--mut);font-size:12px}
+  #ctx{position:fixed;display:none;z-index:20;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px;min-width:200px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  #ctx button{display:flex;width:100%;justify-content:space-between;background:none;border:none;border-radius:5px;padding:6px 10px}
+  #ctx button:hover{background:var(--panel2)}
+  #ctx button kbd{color:var(--mut);font:11px ui-monospace,monospace}
+  #ctx button.danger{color:#ff6b6b}
+  #ctx hr{border:none;border-top:1px solid var(--line);margin:4px 0}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span class="brand">✒️ Kontur</span>
+    <button id="bNew">Ny</button>
+    <label class="btn" title="Placér et billede (PNG/JPG) – eller træk det ind / indsæt med Ctrl+V">🖼 Placér billede<input type="file" id="imgIn" accept="image/*" style="display:none"></label>
+    <label class="btn">Åbn SVG<input type="file" id="fileIn" accept=".svg,image/svg+xml"></label>
+    <button id="bExport" title="Eksportér som SVG eller PNG">Eksportér</button>
+    <button id="bDocs" title="Gem og åbn tegninger i browseren (Ctrl+S)">💾 Tegninger</button>
+    <span class="sep"></span>
+    <button id="bUndo" title="Fortryd (Ctrl+Z)">↶</button>
+    <button id="bRedo" title="Gentag (Ctrl+Y)">↷</button>
+    <button id="bTrash" title="Slet det valgte (Delete)">🗑 Slet</button>
+    <span class="sep"></span>
+    <button id="bGroup" title="Gruppér (Ctrl+G)">Gruppér</button>
+    <button id="bUngroup" title="Opdel gruppe (Ctrl+Shift+G)">Opdel</button>
+    <span class="sep"></span>
+    <button id="bSmart" class="on" title="Smarte hjælpelinjer: snap til andre objekter (Ctrl+U)">Smart snap</button>
+    <button id="bSnap" title="Snap til gitter">Gitter-snap</button>
+    <button id="bGrid" class="on" title="Vis gitter (Ctrl+')">Gitter</button>
+    <button id="bRulers" class="on" title="Linealer (Ctrl+R)">Linealer</button>
+    <button id="bGuides" class="on" title="Vis hjælpelinjer (Ctrl+;)">Hjælpelinjer</button>
+    <span class="sp"></span>
+    <button id="bZoomOut">−</button>
+    <button id="zoomLbl" title="Tilpas til tegning (Ctrl+0)">100%</button>
+    <button id="bZoomIn">+</button>
+  </header>
+  <div id="main">
+    <aside id="tools">
+      <button data-tool="select" title="Markering (V)"><svg viewBox="0 0 24 24"><path d="M6 3l12 9-5.5 1L10 19z" fill="currentColor"/></svg></button>
+      <button data-tool="direct" title="Direkte markering – rediger ankerpunkter (A)"><svg viewBox="0 0 24 24"><path d="M6 3l12 9-5.5 1L10 19z"/></svg></button>
+      <div class="tsep"></div>
+      <button data-tool="pen" title="Pen – klik for hjørner, træk for kurver (P)"><svg viewBox="0 0 24 24"><path d="M12 3l5 9-5 9-5-9z"/><circle cx="12" cy="12" r="1.5"/><path d="M12 3v7.5"/></svg></button>
+      <button data-tool="scissors" title="Saks – klik på kanten af en figur for at klippe den (C)"><svg viewBox="0 0 24 24"><circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="M8.5 8.5L20 18M8.5 15.5L20 6"/></svg></button>
+      <button data-tool="erase" title="Slet – klik eller træk hen over objekter for at slette dem (X)"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
+      <button data-tool="pencil" title="Blyant – frihånd (N)"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg></button>
+      <button data-tool="line" title="Linje (L)"><svg viewBox="0 0 24 24"><path d="M5 19L19 5"/></svg></button>
+      <div class="tsep"></div>
+      <button data-tool="rect" title="Rektangel (R)"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></svg></button>
+      <button data-tool="ellipse" title="Ellipse (E)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8" ry="6"/></svg></button>
+      <button data-tool="star" title="Polygon / stjerne (S)"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg></button>
+      <button data-tool="text" title="Tekst (T)"><svg viewBox="0 0 24 24"><path d="M5 6h14M12 6v13M9 19h6"/></svg></button>
+      <div class="tsep"></div>
+      <button data-tool="eyedrop" title="Pipette – kopiér udseende fra et objekt (I)"><svg viewBox="0 0 24 24"><path d="M14 4l6 6-2 2-6-6z"/><path d="M13 7l-8 8v4h4l8-8"/></svg></button>
+      <button data-tool="measure" title="Målebånd – træk for at måle afstand og vinkel (M)"><svg viewBox="0 0 24 24"><path d="M3 16L16 3l5 5L8 21z"/><path d="M7 12l2 2M10 9l2 2M13 6l2 2"/></svg></button>
+      <button data-tool="zoom" title="Zoom – klik: ind · Alt+klik: ud · træk: zoom til område (Z)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 10.5h5M10.5 8v5"/></svg></button>
+      <button data-tool="hand" title="Hånd – panorér (H)"><svg viewBox="0 0 24 24"><path d="M8 12V6a1.5 1.5 0 013 0v5V4.5a1.5 1.5 0 013 0V11V6a1.5 1.5 0 013 0v8c0 4-2.5 7-6.5 7S6 19 4.5 16L3 13a1.5 1.5 0 012.6-1.5L8 14"/></svg></button>
+    </aside>
+    <div id="stage">
+      <svg id="svg" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="gridPat" width="20" height="20" patternUnits="userSpaceOnUse">
+            <path d="M20 0H0V20" fill="none" stroke="#dfe2ea" stroke-width="1" vector-effect="non-scaling-stroke"/>
+          </pattern>
+          <g id="gdefs"></g>
+        </defs>
+        <pattern id="gridPatW" width="20" height="20" patternUnits="userSpaceOnUse"><path id="gridPathW" d="M20 0H0V20" fill="none" stroke="#e3e6ee" stroke-width="1" vector-effect="non-scaling-stroke"/></pattern>
+        <rect id="gridBg" width="100%" height="100%" fill="url(#gridPat)"/>
+        <g id="world"><g id="boardG" pointer-events="none"></g><g id="shapes"></g><g id="guides"></g><g id="overlay"></g></g>
+      </svg>
+      <canvas id="rulerX"></canvas><canvas id="rulerY"></canvas><div id="rulerCorner"></div>
+      <textarea id="textInput" spellcheck="false" rows="1" wrap="off"></textarea>
+      <div id="hint"></div>
+    </div>
+    <aside id="props">
+      <details open id="secDoc"><summary>Dokument</summary><div>
+        <div class="row"><label>Enhed</label><select id="unit" style="flex:0 0 130px"><option value="mm">Millimeter</option><option value="cm">Centimeter</option><option value="pt">Punkt (pt)</option><option value="px">Pixel</option></select></div>
+        <div class="row"><label>Tegneområde</label><select id="boardPreset" style="flex:0 0 130px"><option value="none">Intet (frit)</option><option value="A5">A5</option><option value="A4">A4</option><option value="A3">A3</option><option value="A2">A2</option><option value="Letter">US Letter</option><option value="sq">1080 × 1080 px</option><option value="hd">1920 × 1080 px</option><option value="custom">Brugerdefineret</option></select></div>
+        <div id="boardOpts">
+          <div class="tf"><span>B</span><input type="number" id="bW" step="1" min="1"><span>H</span><input type="number" id="bH" step="1" min="1"></div>
+          <div class="grid2" style="margin-bottom:5px"><button id="bPortrait">▯ Stående</button><button id="bLandscape">▭ Liggende</button></div>
+          <button id="bFitBoard" style="width:100%;justify-content:center">Tilpas tegneområde til tegningen</button>
+        </div>
+      </div></details>
+
+      <details open><summary>Transformér</summary><div>
+        <div class="tf">
+          <span>X</span><input type="number" id="tX" step="any"><span>Y</span><input type="number" id="tY" step="any">
+          <span>B</span><input type="number" id="tW" step="any" min="0"><span>H</span><input type="number" id="tH" step="any" min="0">
+        </div>
+        <div class="row"><span class="chk"><input type="checkbox" id="tLock">Lås forhold</span><label></label><span class="chk">Rotér°</span><input type="number" id="tRot" value="0" step="15" title="Skriv en vinkel og tryk Enter"></div>
+        <div class="grid2"><button id="bFlipH">Spejl ↔</button><button id="bFlipV">Spejl ↕</button></div>
+      </div></details>
+
+      <details open><summary>Udseende</summary><div>
+        <div class="row"><label>Fyld</label><select id="fillType"><option value="none">Ingen</option><option value="solid" selected>Ensfarvet</option><option value="linear">Lineær gradient</option><option value="radial">Radial gradient</option></select></div>
+        <div class="row" id="rowFillC"><label id="lblFill1">Farve</label><input type="color" id="fillC" value="#4f8cff"><input type="color" id="fillC2" value="#a259ff" class="hide"></div>
+        <div class="row hide" id="rowAng"><label>Vinkel</label><span class="val" id="angV">0°</span><input type="range" id="gAng" min="0" max="360" step="5" value="0" style="width:110px"></div>
+        <div class="row"><label>Streg</label><span class="chk"><input type="checkbox" id="strokeNone">ingen</span><input type="color" id="strokeC" value="#1b1f2a"></div>
+        <div class="row"><label>Stregbredde</label><span class="val" id="swV" style="width:70px">2</span></div>
+        <div class="row"><input type="range" id="sw" min="0" max="40" step="0.5" value="2"></div>
+        <div class="row"><select id="dash" title="Stregtype"><option value="">Fuld streg</option><option value="dash">Stiplet</option><option value="dot">Prikket</option></select>
+          <select id="cap" title="Linjeender"><option value="round">Runde ender</option><option value="butt">Lige ender</option><option value="square">Firkantede</option></select></div>
+        <div class="row"><select id="join" title="Hjørner"><option value="round">Runde hjørner</option><option value="miter">Spidse hjørner</option><option value="bevel">Afskårne</option></select></div>
+        <div class="row" id="rowArr"><select id="arrS" title="Pil i starten"><option value="">Start: ingen</option><option value="arrow">Start: pil</option><option value="circle">Start: prik</option></select>
+          <select id="arrE" title="Pil i slutningen"><option value="">Slut: ingen</option><option value="arrow">Slut: pil</option><option value="circle">Slut: prik</option></select></div>
+        <div class="row"><label>Gennemsigtighed</label><span class="val" id="opV">100</span></div>
+        <div class="row"><input type="range" id="op" min="5" max="100" value="100"></div>
+        <div class="row" id="rowRx"><label id="rxLbl">Hjørneradius</label><span class="chk uLbl">mm</span><input type="number" id="rx" min="0" value="0" step="any"></div>
+      </div></details>
+
+      <details open id="secText"><summary>Tekst</summary><div>
+        <div class="row"><select id="font"><option value="sans">Sans-serif</option><option value="serif">Serif</option><option value="mono">Monospace</option><option value="display">Display</option></select><input type="number" id="fs" min="4" max="400" value="32" title="Skriftstørrelse"></div>
+        <div class="row"><span class="chk"><input type="checkbox" id="bold">Fed</span><span class="chk"><input type="checkbox" id="italic">Kursiv</span><select id="talign" title="Justering"><option value="start">Venstre</option><option value="middle">Centreret</option><option value="end">Højre</option></select></div>
+        <div class="grid2"><button id="bTextPath" title="Vælg en tekst og en sti – teksten følger stien">Tekst på sti</button><button id="bTextUnpath">Frigør fra sti</button></div>
+        <div class="help" style="margin-top:6px">Enter = ny linje · Esc eller klik udenfor = færdig</div>
+      </div></details>
+
+      <details open id="secStar"><summary>Polygon / stjerne</summary><div>
+        <div class="row"><label>Antal hjørner</label><input type="number" id="sides" min="3" max="40" value="5"></div>
+        <div class="row"><span class="chk"><input type="checkbox" id="isStar" checked>Stjerne</span><label></label><span class="chk">Indre</span><input type="number" id="inner" min="5" max="95" value="45" title="Indre radius i %"></div>
+      </div></details>
+
+      <details open id="secImage"><summary>Billede</summary><div>
+        <button id="bTrace" class="on" style="width:100%;justify-content:center;margin-bottom:5px">✨ Auto-spor…</button>
+        <button id="bTemplate" style="width:100%;justify-content:center">Gør til sporingsskabelon</button>
+        <div class="help" style="margin-top:6px">Skabelonen lægges på et låst lag i 40 % gennemsigtighed, så du kan spore ovenpå med pen (P) eller blyant (N).</div>
+      </div></details>
+
+      <details open id="secNodes"><summary>Ankerpunkter</summary><div>
+        <div class="grid2"><button id="bCorner">Hjørne</button><button id="bSmooth">Glat</button><button id="bDelNode">Slet punkt</button><button id="bToggleClose">Åbn/luk sti</button></div>
+        <div class="help" style="margin-top:6px">Træk i de små cirkler inde i hjørnerne for at runde dem – kun de valgte punkter, eller alle med Alt · dobbeltklik på stien tilføjer et punkt · dobbeltklik på et punkt skifter hjørne/glat</div>
+      </div></details>
+
+      <details open><summary>Farveprøver</summary><div>
+        <div id="swatches" class="swg"></div>
+        <div class="grid2" style="margin-top:6px"><button id="bSwAdd" title="Gem den aktuelle fyldfarve som farveprøve">＋ Gem farve</button><button id="bSwDoc" title="Tilføj alle farver der bruges i tegningen">Hent fra tegning</button></div>
+        <div class="help" style="margin-top:6px">Klik: fyld · Shift+klik: streg · dobbeltklik: omfarv overalt i tegningen · Alt+klik: fjern</div>
+        <input type="color" id="swEdit" style="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px">
+      </div></details>
+
+      <details open><summary>Justér</summary><div>
+        <div class="grid3">
+          <button data-al="l" title="Venstre"><svg viewBox="0 0 24 24"><path d="M4 3v18"/><rect x="7" y="6" width="12" height="4"/><rect x="7" y="14" width="7" height="4"/></svg></button>
+          <button data-al="c" title="Midte (vandret)"><svg viewBox="0 0 24 24"><path d="M12 3v18"/><rect x="5" y="6" width="14" height="4"/><rect x="8" y="14" width="8" height="4"/></svg></button>
+          <button data-al="r" title="Højre"><svg viewBox="0 0 24 24"><path d="M20 3v18"/><rect x="5" y="6" width="12" height="4"/><rect x="10" y="14" width="7" height="4"/></svg></button>
+          <button data-al="t" title="Top"><svg viewBox="0 0 24 24"><path d="M3 4h18"/><rect x="6" y="7" width="4" height="12"/><rect x="14" y="7" width="4" height="7"/></svg></button>
+          <button data-al="m" title="Midte (lodret)"><svg viewBox="0 0 24 24"><path d="M3 12h18"/><rect x="6" y="5" width="4" height="14"/><rect x="14" y="8" width="4" height="8"/></svg></button>
+          <button data-al="b" title="Bund"><svg viewBox="0 0 24 24"><path d="M3 20h18"/><rect x="6" y="5" width="4" height="12"/><rect x="14" y="10" width="4" height="7"/></svg></button>
+        </div>
+        <div class="grid2"><button id="bDistH">Fordel ↔</button><button id="bDistV">Fordel ↕</button></div>
+      </div></details>
+
+      <details open><summary>Stifinder</summary><div>
+        <div class="grid4">
+          <button data-bool="unite" title="Forén"><svg viewBox="0 0 24 24"><path d="M3 3h11v7h7v11H10v-7H3z" fill="currentColor"/></svg></button>
+          <button data-bool="subtract" title="Minus forreste"><svg viewBox="0 0 24 24"><path d="M3 3h11v7h-4v4H3z" fill="currentColor"/><rect x="10" y="10" width="11" height="11"/></svg></button>
+          <button data-bool="intersect" title="Skæringspunkt"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="11" height="11"/><rect x="10" y="10" width="11" height="11"/><rect x="10" y="10" width="4" height="4" fill="currentColor"/></svg></button>
+          <button data-bool="exclude" title="Udelad overlap"><svg viewBox="0 0 24 24"><path d="M3 3h11v7h-4v4H3zM14 10h7v11H10v-7h4z" fill="currentColor"/></svg></button>
+        </div>
+        <div class="grid2" style="margin-top:5px"><button id="bToPath">Konvertér til sti</button><button id="bDup">Duplikér</button>
+          <button id="bOutline" title="Lav tekst om til redigerbare stier">Tekst → konturer</button><button id="bOffset" title="Lav en kontur i en fast afstand rundt om det valgte">Forskyd sti…</button>
+          <button id="bStrokeOut" title="Lav stregen om til en udfyldt form">Streg → kontur</button><button id="bJoin" title="Saml åbne stier ved deres endepunkter, eller luk en åben sti (Ctrl+J)">Saml stier</button>
+          <button id="bMask" title="Den øverste valgte form beskærer resten (Ctrl+7)">Lav maske</button><button id="bUnmask" title="Fjern beskæringsmasken og få formen tilbage (Ctrl+Alt+7)">Frigør maske</button>
+          <button id="bSimplify" title="Fjern overflødige ankerpunkter">Forenkl sti</button><button id="bRepeat" title="Lav kopier i gitter eller cirkel">Gentag…</button></div>
+      </div></details>
+
+      <details open><summary>Rækkefølge</summary><div>
+        <div class="grid2"><button id="bFront">Forrest</button><button id="bBack">Bagerst</button><button id="bUp">Frem</button><button id="bDown">Tilbage</button></div>
+      </div></details>
+
+      <details open><summary>Lag</summary><div>
+        <div id="layers"></div>
+        <div class="grid4" style="margin-top:6px">
+          <button id="bLayerAdd" title="Nyt lag">＋</button><button id="bLayerUp" title="Flyt lag op">▲</button><button id="bLayerDown" title="Flyt lag ned">▼</button><button id="bLayerDel" title="Slet lag">🗑</button>
+        </div>
+        <button id="bToLayer" style="width:100%;justify-content:center;margin-top:5px">Flyt valgte til aktivt lag</button>
+      </div></details>
+
+      <details><summary>Genveje</summary><div class="help">
+        <kbd>V</kbd> markering · <kbd>A</kbd> direkte · <kbd>P</kbd> pen · <kbd>N</kbd> blyant<br>
+        <kbd>L</kbd> linje · <kbd>R</kbd> rekt. · <kbd>E</kbd> ellipse · <kbd>S</kbd> stjerne<br>
+        <kbd>T</kbd> tekst · <kbd>I</kbd> pipette · <kbd>H</kbd> hånd<br>
+        <kbd>C</kbd> saks · <kbd>X</kbd> slet-værktøj · højreklik: menu<br>
+        <kbd>M</kbd> målebånd · <kbd>Z</kbd> zoom · <kbd>Ctrl+J</kbd> saml stier<br>
+        <kbd>Ctrl+7</kbd> beskæringsmaske · <kbd>Ctrl+S</kbd> gem tegning<br>
+        Billeder: træk ind, indsæt med <kbd>Ctrl+V</kbd> eller brug 🖼-knappen<br>
+        <kbd>Shift</kbd> proportioner / 45° / 15° rotation<br>
+        <kbd>Alt</kbd>+træk: kopiér · tegn fra midten<br>
+        <kbd>Mellemrum</kbd>+træk: panorér · hjul: zoom<br>
+        <kbd>Ctrl+G</kbd> gruppér · <kbd>Ctrl+Shift+G</kbd> opdel<br>
+        <kbd>Ctrl+Z/Y</kbd> · <kbd>Ctrl+C/X/V/D/A</kbd><br>
+        <kbd>Ctrl+R</kbd> linealer · <kbd>Ctrl+0</kbd> tilpas<br>
+        Træk fra en lineal for at lave en hjælpelinje – træk den tilbage for at slette den.<br>
+        Pen: <kbd>Enter</kbd>/<kbd>Esc</kbd> afslutter, klik på første punkt lukker.
+      </div></details>
+    </aside>
+  </div>
+</div>
+
+<div id="ctx">
+  <button data-c="del" class="danger">Slet<kbd>Delete</kbd></button>
+  <hr>
+  <button data-c="dup">Duplikér<kbd>Ctrl+D</kbd></button>
+  <button data-c="copy">Kopiér<kbd>Ctrl+C</kbd></button>
+  <button data-c="paste">Indsæt<kbd>Ctrl+V</kbd></button>
+  <hr>
+  <button data-c="group">Gruppér<kbd>Ctrl+G</kbd></button>
+  <button data-c="ungroup">Opdel gruppe<kbd>Ctrl+Shift+G</kbd></button>
+  <hr>
+  <button data-c="front">Placér forrest</button>
+  <button data-c="back">Placér bagerst</button>
+  <button data-c="path">Konvertér til sti</button>
+  <button data-c="outline">Tekst → konturer</button>
+  <button data-c="offset">Forskyd sti…</button>
+  <button data-c="join">Saml stier<kbd>Ctrl+J</kbd></button>
+  <button data-c="repeat">Gentag…</button>
+  <button data-c="mask">Lav beskæringsmaske<kbd>Ctrl+7</kbd></button>
+  <button data-c="unmask">Frigør maske</button>
+  <button data-c="same">Markér samme udseende</button>
+</div>
+<div id="traceModal" class="mdl"><div class="box">
+  <strong>✨ Auto-spor billede</strong>
+  <div class="tracewrap">
+    <div class="tprev" id="tprev"><svg id="tracePrev" xmlns="http://www.w3.org/2000/svg"></svg><img id="traceOrig" alt=""><div id="traceBusy">Sporer…</div></div>
+    <div class="topts">
+      <div class="row"><label>Forudindstilling</label><select id="trPreset"><option value="">Vælg…</option><option value="logo">Logo / clipart</option><option value="bw">Sort/hvid tegning</option><option value="sketch">Skitse / linjetegning</option><option value="photo">Foto (mange farver)</option></select></div>
+      <div class="row"><label>Tilstand</label><select id="trMode"><option value="bw">Sort/hvid</option><option value="color">Farver</option></select></div>
+      <div class="row tr-bw"><label>Tærskel</label><span class="val" id="trThrV">128</span></div>
+      <div class="row tr-bw"><input type="range" id="trThr" min="10" max="245" value="128"></div>
+      <div class="row tr-bw"><label>Farve</label><input type="color" id="trInk" value="#111111"></div>
+      <div class="row tr-color"><label>Antal farver</label><input type="number" id="trColors" min="2" max="24" value="6"></div>
+      <div class="row tr-color"><span class="chk"><input type="checkbox" id="trBg">Fjern baggrund (største farve)</span></div>
+      <div class="row"><label>Detalje</label><span class="val" id="trResV">500</span></div>
+      <div class="row"><input type="range" id="trRes" min="150" max="1200" step="50" value="500"></div>
+      <div class="row"><label>Glathed</label><span class="val" id="trSmoothV">4</span></div>
+      <div class="row"><input type="range" id="trSmooth" min="1" max="10" value="4"></div>
+      <div class="row"><label>Skarpe hjørner</label><span class="val" id="trCornerV">5</span></div>
+      <div class="row"><input type="range" id="trCorner" min="0" max="10" value="5"></div>
+      <div class="row"><label>Støjfilter</label><span class="val" id="trNoiseV">8</span></div>
+      <div class="row"><input type="range" id="trNoise" min="0" max="300" value="8"></div>
+      <div class="row"><span class="chk"><input type="checkbox" id="trHide" checked>Skjul originalen bagefter</span></div>
+      <div class="row"><span class="chk"><input type="checkbox" id="trCmp">Vis original (sammenlign)</span></div>
+    </div>
+  </div>
+  <div class="acts"><span id="traceStat"></span><button id="trCancel">Annullér</button><button id="trOk" class="on">Indsæt sporing</button></div>
+</div></div>
+
+<div id="repModal" class="mdl float"><div class="box">
+  <strong>Gentag</strong>
+  <div class="row"><label>Type</label><select id="repType" style="flex:0 0 160px"><option value="grid">Gitter / række</option><option value="circle">Cirkel</option></select></div>
+  <div class="rep-grid">
+    <div class="row"><label>Kolonner</label><input type="number" id="repCols" min="1" max="100" value="3"><label style="text-align:right">Rækker</label><input type="number" id="repRows" min="1" max="100" value="1"></div>
+    <div class="row"><label>Mellemrum ↔</label><input type="number" id="repGX" step="any" value="5"><span class="chk uLbl">mm</span></div>
+    <div class="row"><label>Mellemrum ↕</label><input type="number" id="repGY" step="any" value="5"><span class="chk uLbl">mm</span></div>
+  </div>
+  <div class="rep-circ">
+    <div class="row"><label>Antal</label><input type="number" id="repN" min="2" max="360" value="8"></div>
+    <div class="row"><label>Radius</label><input type="number" id="repR" step="any" min="0" value="40"><span class="chk uLbl">mm</span></div>
+    <div class="row"><span class="chk"><input type="checkbox" id="repRot" checked>Rotér kopierne med rundt</span></div>
+  </div>
+  <div class="acts"><span id="repStat"></span><button id="repCancel">Annullér</button><button id="repOk" class="on">Opret</button></div>
+</div></div>
+
+<div id="offsetModal" class="mdl float"><div class="box">
+  <strong>Forskyd sti</strong>
+  <div class="row"><label>Afstand</label><input type="number" id="offD" step="any" value="3"><span class="chk uLbl">mm</span></div>
+  <div class="help" style="margin:-4px 0 4px">Positiv = udad, negativ = indad. Hjørnerne bliver runde.</div>
+  <div class="row"><span class="chk"><input type="checkbox" id="offMerge" checked>Saml til én kontur</span></div>
+  <div class="row"><span class="chk"><input type="checkbox" id="offStroke">Medregn stregens tykkelse</span></div>
+  <div class="row"><label>Udseende</label><select id="offLook" style="flex:0 0 160px"><option value="cut">Skærelinje (magenta streg)</option><option value="copy">Som originalen</option><option value="fill">Udfyldt med fyldfarven</option></select></div>
+  <div class="row"><label>Placering</label><select id="offPlace" style="flex:0 0 160px"><option value="behind">Bag originalen</option><option value="front">Foran originalen</option></select></div>
+  <div class="acts"><span id="offStat"></span><button id="offCancel">Annullér</button><button id="offOk" class="on">Opret</button></div>
+</div></div>
+
+<div id="modal"><div class="box">
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><strong style="flex:1">Eksportér</strong>
+    <span class="chk">Format <select id="expFmt"><option value="svg">SVG (vektor)</option><option value="png">PNG (billede)</option></select></span>
+    <span class="chk" id="expAreaWrap">Område <select id="expArea"><option value="board">Tegneområdet</option><option value="all">Hele tegningen</option></select></span></div>
+  <div class="row exp-svg" style="margin:0"><span class="chk"><input type="checkbox" id="expProj" checked>Medtag projektdata – så kan filen genåbnes her med lag, masker, runde hjørner m.m. intakt</span></div>
+  <div class="row exp-png" style="margin:0"><span class="chk">Opløsning <select id="expScale"><option value="1">1×</option><option value="2" selected>2×</option><option value="3">3×</option><option value="4">4×</option></select></span><span class="chk"><input type="checkbox" id="expBg">Hvid baggrund</span><span class="chk" id="pngDim"></span></div>
+  <textarea id="exportTxt" readonly class="exp-svg"></textarea>
+  <div id="pngWrap" class="tprev exp-png" style="height:50vh"><img id="pngImg" alt="PNG-eksport" style="position:static;opacity:1;pointer-events:auto;object-fit:contain"></div>
+  <div class="acts"><span id="expHelp"></span>
+    <button id="bDownload" class="on hide">Download</button><button id="bCopy" class="exp-svg">Kopiér</button><button id="bClose">Luk</button></div>
+</div></div>
+
+<div id="docsModal" class="mdl"><div class="box" style="width:min(540px,94vw)">
+  <strong>Mine tegninger</strong>
+  <div class="row"><input type="text" class="f" id="docName" placeholder="Navn på tegningen" style="flex:1;padding:6px 8px"><button id="docSave" class="on">Gem</button></div>
+  <div id="docList" style="max-height:46vh;overflow:auto"></div>
+  <div class="acts"><span>Tegningerne ligger kun i denne browser. Tag backup med Eksportér → SVG med projektdata.</span><button id="docClose">Luk</button></div>
+</div></div>
+
+<script>
+(() => {
+const NS = 'http://www.w3.org/2000/svg';
+const $ = id => document.getElementById(id);
+const svg = $('svg'), world = $('world'), layerG = $('shapes'), guideG = $('guides'), overlay = $('overlay'), gdefs = $('gdefs'), stage = $('stage');
+const KAPPA = 0.5522847, RS = 18, MM = 96 / 25.4;
+const UNITS = { mm: { f: MM, grid: 5, dec: 2 }, cm: { f: MM * 10, grid: 0.5, dec: 3 }, pt: { f: 96 / 72, grid: 12, dec: 2 }, px: { f: 1, grid: 20, dec: 1 } };
+const PRESETS_BOARD = { A5: [148, 210, 'mm'], A4: [210, 297, 'mm'], A3: [297, 420, 'mm'], A2: [420, 594, 'mm'], Letter: [215.9, 279.4, 'mm'], sq: [1080, 1080, 'px'], hd: [1920, 1080, 'px'] };
+const DEFAULT_SWATCHES = ['#000000', '#ffffff', '#1b1f2a', '#6b7280', '#d1d5db', '#e5484d', '#f76b15', '#ffc53d', '#46a758', '#12a594', '#0090ff', '#4f8cff', '#8e4ec6', '#d6409f', '#a18072', '#ff00ff'];
+let docSet = { swatches: DEFAULT_SWATCHES.slice(), unit: 'mm', board: { on: true, preset: 'A4', x: 0, y: 0, w: 210 * MM, h: 297 * MM } };
+const UF = () => UNITS[docSet.unit].f;
+const toU = v => { const p = 10 ** UNITS[docSet.unit].dec; return Math.round(v / UF() * p) / p; };
+const fmtU = v => toU(v) + ' ' + docSet.unit;
+const GRIDPX = () => UNITS[docSet.unit].grid * UF();
+const FONTS = { sans: 'system-ui, "Segoe UI", Arial, sans-serif', serif: 'Georgia, "Times New Roman", serif', mono: 'Consolas, "Courier New", monospace', display: 'Impact, "Arial Black", sans-serif' };
+
+let shapes = [], layers = [{ id: 'L1', name: 'Lag 1', visible: true, locked: false }], guides = { x: [], y: [] };
+let activeLayer = 'L1';
+let sel = new Set(), nodeSel = new Set(), tool = 'select';
+let view = { x: 80, y: 60, k: 1 };
+let style = { fillType: 'solid', fill: '#4f8cff', fill2: '#a259ff', angle: 0, stroke: '#1b1f2a', noStroke: false, sw: 2, op: 1, dash: '', cap: 'round', join: 'round', rx: 0, size: 32, font: 'sans', bold: false, italic: false, arrS: '', arrE: '', align: 'start' };
+let undoStack = [], redoStack = [], lastState = '';
+let imageStore = {}, saveWarned = false;
+let clipboard = null, nextId = 1;
+let gridSnap = false, smart = true, showGrid = true, showRulers = true, showGuides = true;
+let drag = null, marquee = null, penDraft = null, spaceDown = false, editingText = null;
+
+const uid = (p = 's') => p + (nextId++);
+const clone = o => JSON.parse(JSON.stringify(o));
+const byId = id => shapes.find(s => s.id === id);
+const layerOf = id => layers.find(l => l.id === id);
+const r2 = v => Math.round(v * 100) / 100;
+const r3 = v => Math.round(v * 1000) / 1000;
+const gsn = v => gridSnap ? Math.round(v / GRIDPX()) * GRIDPX() : v;
+function restoreFrom(s, o) { for (const k in s) delete s[k]; Object.assign(s, clone(o)); }
+
+/* ================= historik & lagring ================= */
+const snapshot = () => JSON.stringify({ shapes, layers, guides, doc: docSet });
+function commit() {
+  const now = snapshot();
+  if (now === lastState) return;
+  undoStack.push(lastState); if (undoStack.length > 300) undoStack.shift();
+  redoStack = []; lastState = now; save();
+}
+function restore(json) {
+  const d = JSON.parse(json);
+  shapes = d.shapes; layers = d.layers; guides = d.guides; if (d.doc) docSet = d.doc; lastState = json;
+  syncDocUI();
+  if (!layerOf(activeLayer)) activeLayer = layers[layers.length - 1].id;
+  for (const id of [...sel]) if (!byId(id)) sel.delete(id);
+  nodeSel.clear(); save(); render(); reflect();
+}
+function undo() { if (!undoStack.length) return; redoStack.push(lastState); restore(undoStack.pop()); }
+function redo() { if (!redoStack.length) return; undoStack.push(lastState); restore(redoStack.pop()); }
+function save() { try { localStorage.setItem('vektortegner2', lastState); } catch (e) {} }
+function saveImages() {
+  const used = new Set(); undoStack.concat([lastState]).forEach(j => { (j.match(/"imgId":"[^"]+"/g) || []).forEach(m => used.add(m.slice(9, -1))); });
+  const keep = {}; for (const k of used) if (imageStore[k]) keep[k] = imageStore[k];
+  try { localStorage.setItem('vektortegner2_img', JSON.stringify(keep)); }
+  catch (e) { if (!saveWarned) { saveWarned = true; flash('Billedet er for stort til at blive gemt automatisk i browseren – det forsvinder hvis siden genindlæses'); } }
+}
+function load() {
+  try {
+    const j = localStorage.getItem('vektortegner2');
+    try { imageStore = JSON.parse(localStorage.getItem('vektortegner2_img') || '{}'); } catch (e) { imageStore = {}; }
+    if (j) { const d = JSON.parse(j); shapes = d.shapes || []; layers = d.layers && d.layers.length ? d.layers : layers; guides = d.guides || guides; if (d.doc) docSet = d.doc; else if (shapes.length) docSet.board.on = false; }
+    else {
+      const old = JSON.parse(localStorage.getItem('vektortegner') || '[]');
+      shapes = old.map(s => {
+        if (s.type === 'poly') { s.type = 'path'; s.subs = [{ closed: !!s.closed, nodes: s.points.map(p => ({ x: p[0], y: p[1] })) }]; delete s.points; delete s.closed; }
+        return s;
+      });
+    }
+  } catch (e) { shapes = []; }
+  for (const s of shapes) if (!layerOf(s.layer)) s.layer = layers[0].id;
+  const all = [...Object.keys(imageStore), ...shapes.map(s => s.id), ...shapes.map(s => s.g || ''), ...layers.map(l => l.id)];
+  for (const id of all) { const n = parseInt(String(id).replace(/\D/g, '')); if (n >= nextId) nextId = n + 1; }
+  activeLayer = layers[layers.length - 1].id;
+  lastState = snapshot();
+}
+
+/* ================= SVG-hjælpere ================= */
+function mk(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function shapeToSubs(s) {
+  switch (s.type) {
+    case 'path': return s.subs;
+    case 'line': return [{ closed: false, nodes: [{ x: s.x1, y: s.y1 }, { x: s.x2, y: s.y2 }] }];
+    case 'ellipse': {
+      const { cx, cy, rx, ry } = s, kx = KAPPA * rx, ky = KAPPA * ry;
+      return [{ closed: true, nodes: [
+        { x: cx, y: cy - ry, i: [cx - kx, cy - ry], o: [cx + kx, cy - ry] },
+        { x: cx + rx, y: cy, i: [cx + rx, cy - ky], o: [cx + rx, cy + ky] },
+        { x: cx, y: cy + ry, i: [cx + kx, cy + ry], o: [cx - kx, cy + ry] },
+        { x: cx - rx, y: cy, i: [cx - rx, cy + ky], o: [cx - rx, cy - ky] }] }];
+    }
+    case 'rect': {
+      const { x, y, w, h } = s, nodes = [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
+      if (s.rx > 0) nodes.forEach(n => n.r = s.rx);
+      return [{ closed: true, nodes }];
+    }
+  }
+  return null;
+}
+/* ---- runde hjørner (live corners) ---- */
+function cornerInfo(sb, ni) {
+  const n = sb.nodes, L = n.length, P = n[ni];
+  if (!P || P.i || P.o || L < 3) return null;
+  const A = n[ni - 1] || (sb.closed ? n[L - 1] : null), B = n[ni + 1] || (sb.closed ? n[0] : null);
+  if (!A || !B) return null;
+  const da = A.o || [A.x, A.y], db = B.i || [B.x, B.y];
+  let ax = da[0] - P.x, ay = da[1] - P.y, bx = db[0] - P.x, by = db[1] - P.y;
+  const la0 = Math.hypot(ax, ay), lb0 = Math.hypot(bx, by);
+  if (la0 < 1e-6 || lb0 < 1e-6) return null;
+  const ua = [ax / la0, ay / la0], ub = [bx / lb0, by / lb0];
+  const cos = ua[0] * ub[0] + ua[1] * ub[1];
+  if (cos > 0.9995 || cos < -0.9995) return null;
+  const alpha = Math.acos(cos) / 2;
+  const la = Math.hypot(A.x - P.x, A.y - P.y), lb = Math.hypot(B.x - P.x, B.y - P.y);
+  const share = Q => (Q.r > 0 && !Q.i && !Q.o) ? 0.5 : 0.98;
+  const maxD = Math.min(la * share(A), lb * share(B));
+  const bl = Math.hypot(ua[0] + ub[0], ua[1] + ub[1]) || 1;
+  return { P, ua, ub, alpha, maxD, bis: [(ua[0] + ub[0]) / bl, (ua[1] + ub[1]) / bl] };
+}
+function effRadius(ci, r) { const d = Math.min((r || 0) / Math.tan(ci.alpha), ci.maxD); return d * Math.tan(ci.alpha); }
+function hasRound(subs) { return subs.some(sb => sb.nodes.some(n => n.r > 0)); }
+function expandSubs(subs) {
+  if (!hasRound(subs)) return subs;
+  return subs.map(sb => {
+    const out = [];
+    sb.nodes.forEach((n, ni) => {
+      const ci = n.r > 0 ? cornerInfo(sb, ni) : null;
+      if (!ci) { const c = { x: n.x, y: n.y }; if (n.i) c.i = n.i; if (n.o) c.o = n.o; out.push(c); return; }
+      const r = effRadius(ci, n.r), d = r / Math.tan(ci.alpha);
+      if (d < 1e-6) { out.push({ x: n.x, y: n.y }); return; }
+      const h = 4 / 3 * Math.tan((Math.PI - 2 * ci.alpha) / 4) * r;
+      const t1 = [n.x + ci.ua[0] * d, n.y + ci.ua[1] * d], t2 = [n.x + ci.ub[0] * d, n.y + ci.ub[1] * d];
+      out.push({ x: t1[0], y: t1[1], o: [t1[0] - ci.ua[0] * h, t1[1] - ci.ua[1] * h] });
+      out.push({ x: t2[0], y: t2[1], i: [t2[0] - ci.ub[0] * h, t2[1] - ci.ub[1] * h] });
+    });
+    return { closed: sb.closed, nodes: out };
+  });
+}
+function cornerKeys(s, only) {
+  const keys = [];
+  shapeToSubs(s).forEach((sb, si) => sb.nodes.forEach((n, ni) => { const k = si + ':' + ni; if ((!only || only.has(k)) && cornerInfo(sb, ni)) keys.push(k); }));
+  return keys;
+}
+function subsToD(subs) {
+  subs = expandSubs(subs);
+  let d = '';
+  const P = (a) => r2(a[0]) + ' ' + r2(a[1]);
+  const seg = (a, b) => (a.o || b.i) ? ` C${P(a.o || [a.x, a.y])} ${P(b.i || [b.x, b.y])} ${P([b.x, b.y])}` : ` L${P([b.x, b.y])}`;
+  for (const sb of subs) {
+    const n = sb.nodes; if (!n.length) continue;
+    d += (d ? ' ' : '') + 'M' + P([n[0].x, n[0].y]);
+    for (let i = 1; i < n.length; i++) d += seg(n[i - 1], n[i]);
+    if (sb.closed && n.length > 1) { if (n[n.length - 1].o || n[0].i) d += seg(n[n.length - 1], n[0]); d += ' Z'; }
+  }
+  return d;
+}
+function convertInPlace(s) {
+  if (s.type === 'path' || s.type === 'text' || s.type === 'image') return;
+  const subs = clone(shapeToSubs(s));
+  for (const k of ['x', 'y', 'w', 'h', 'rx', 'cx', 'cy', 'ry', 'x1', 'y1', 'x2', 'y2']) delete s[k];
+  if (s.type === 'line') s.fill = null;
+  s.type = 'path'; s.subs = subs; s.fillRule = 'nonzero';
+}
+function gradEl(f, id) {
+  let g;
+  if (f.type === 'radial') g = mk('radialGradient', { id, cx: .5, cy: .5, r: .5 });
+  else { const a = (f.angle || 0) * Math.PI / 180, c = Math.cos(a) / 2, s = Math.sin(a) / 2; g = mk('linearGradient', { id, x1: r3(.5 - c), y1: r3(.5 - s), x2: r3(.5 + c), y2: r3(.5 + s) }); }
+  f.stops.forEach(([o, c]) => mk('stop', { offset: o, 'stop-color': c }, g));
+  return g;
+}
+function paintAttrs(s, defs) {
+  let fill = 'none';
+  if (s.type !== 'line' && s.fill) {
+    if (typeof s.fill === 'string') fill = s.fill;
+    else { const gid = 'gr_' + s.id; defs.appendChild(gradEl(s.fill, gid)); fill = `url(#${gid})`; }
+  }
+  const a = { fill, stroke: s.stroke || 'none', opacity: s.op < 1 ? s.op : null };
+  if (s.stroke) {
+    a['stroke-width'] = s.sw; a['stroke-linecap'] = s.cap || 'round'; a['stroke-linejoin'] = s.join || 'round';
+    if (s.dash === 'dash') a['stroke-dasharray'] = `${r2(Math.max(s.sw, .5) * 3)} ${r2(Math.max(s.sw, .5) * 2)}`;
+    if (s.dash === 'dot') { a['stroke-dasharray'] = `0 ${r2(Math.max(s.sw, .5) * 2)}`; a['stroke-linecap'] = 'round'; }
+  }
+  return a;
+}
+function shapeEl0(s, defs) {
+  const p = paintAttrs(s, defs);
+  switch (s.type) {
+    case 'rect': return mk('rect', { x: r2(s.x), y: r2(s.y), width: r2(s.w), height: r2(s.h), rx: s.rx > 0 ? r2(s.rx) : null, ...p });
+    case 'ellipse': return mk('ellipse', { cx: r2(s.cx), cy: r2(s.cy), rx: r2(s.rx), ry: r2(s.ry), ...p });
+    case 'line': return mk('line', { x1: r2(s.x1), y1: r2(s.y1), x2: r2(s.x2), y2: r2(s.y2), ...p });
+    case 'path': return mk('path', { d: subsToD(s.subs), 'fill-rule': s.fillRule === 'evenodd' ? 'evenodd' : null, ...p });
+    case 'image': return mk('image', { 'data-img': s.imgId, href: imageStore[s.imgId] || '', x: r2(s.x), y: r2(s.y), width: r2(s.w), height: r2(s.h), preserveAspectRatio: 'none',
+      opacity: s.op < 1 ? s.op : null, transform: s.rot ? `rotate(${r2(s.rot)} ${r2(s.x + s.w / 2)} ${r2(s.y + s.h / 2)})` : null });
+    case 'text': {
+      const al = s.align && s.align !== 'start' ? s.align : null;
+      const e = mk('text', { x: r2(s.x), y: r2(s.y), 'font-size': r2(s.size), 'font-family': FONTS[s.font || 'sans'], 'font-weight': s.bold ? 700 : null, 'font-style': s.italic ? 'italic' : null,
+        'text-anchor': al, transform: !s.path && s.rot ? `rotate(${r2(s.rot)} ${r2(s.x)} ${r2(s.y)})` : null, 'paint-order': s.stroke ? 'stroke' : null, ...p });
+      if (s.path) {
+        const pid = 'tp_' + s.id; defs.appendChild(mk('path', { id: pid, d: subsToD(s.path) }));
+        e.removeAttribute('x'); e.removeAttribute('y');
+        const tp = mk('textPath', { href: '#' + pid, startOffset: al === 'middle' ? '50%' : al === 'end' ? '100%' : null }, e);
+        tp.textContent = s.text.replace(/\n/g, ' ');
+      } else if (s.text.includes('\n')) {
+        s.text.split('\n').forEach((ln, i) => { const t = mk('tspan', { x: r2(s.x), dy: i ? r2(s.size * 1.2) : null }, e); t.textContent = ln || '\u00a0'; });
+      } else e.textContent = s.text;
+      return e;
+    }
+  }
+}
+function markerEl(id, kind, color) {
+  let m;
+  if (kind === 'circle') { m = mk('marker', { id, markerUnits: 'strokeWidth', viewBox: '0 0 10 10', refX: 5, refY: 5, markerWidth: 3.2, markerHeight: 3.2, orient: 'auto' }); mk('circle', { cx: 5, cy: 5, r: 5, fill: color }, m); }
+  else { m = mk('marker', { id, markerUnits: 'strokeWidth', viewBox: '0 0 10 8', refX: 7, refY: 4, markerWidth: 6, markerHeight: 4.8, orient: 'auto-start-reverse' }); mk('path', { d: 'M0 0L10 4L0 8z', fill: color }, m); }
+  return m;
+}
+function shapeEl(s, defs) {
+  const e = shapeEl0(s, defs);
+  if (s.stroke && (s.arrS || s.arrE) && isOpen(s)) {
+    if (s.arrS) { defs.appendChild(markerEl('mks_' + s.id, s.arrS, s.stroke)); e.setAttribute('marker-start', `url(#mks_${s.id})`); }
+    if (s.arrE) { defs.appendChild(markerEl('mke_' + s.id, s.arrE, s.stroke)); e.setAttribute('marker-end', `url(#mke_${s.id})`); }
+  }
+  if (s.clip) {
+    const cid = 'cp_' + s.id, cp = mk('clipPath', { id: cid }), m = (e.getAttribute('transform') || '').match(/rotate\(([-\d.e]+) ([-\d.e]+) ([-\d.e]+)\)/);
+    mk('path', { d: subsToD(s.clip), 'clip-rule': s.clipRule === 'evenodd' ? 'evenodd' : null, transform: m ? `rotate(${-m[1]} ${m[2]} ${m[3]})` : null }, cp);
+    defs.appendChild(cp); e.setAttribute('clip-path', `url(#${cid})`);
+  }
+  return e;
+}
+const isOpen = s => s.type === 'line' || (s.type === 'path' && s.subs.every(sb => !sb.closed));
+
+/* ================= tegning ================= */
+function render() {
+  const t = `translate(${view.x},${view.y}) scale(${view.k})`;
+  world.setAttribute('transform', t);
+  const g = GRIDPX();
+  for (const [pid, pth] of [['gridPat', null], ['gridPatW', 'gridPathW']]) { const pe = $(pid); pe.setAttribute('width', g); pe.setAttribute('height', g); }
+  $('gridPat').firstElementChild.setAttribute('d', `M${g} 0H0V${g}`); $('gridPathW').setAttribute('d', `M${g} 0H0V${g}`);
+  $('gridPat').setAttribute('patternTransform', t);
+  renderBoard();
+  layerG.textContent = ''; gdefs.textContent = '';
+  for (const L of layers) {
+    if (!L.visible) continue;
+    for (const s of shapes) {
+      if (s.layer !== L.id || editingText === s) continue;
+      const e = shapeEl(s, gdefs); e.dataset.id = s.id;
+      for (const ch of e.children) ch.dataset.id = s.id;
+      if (L.locked) e.setAttribute('pointer-events', 'none');
+      else if (!isOpen(s)) e.setAttribute('pointer-events', 'all');
+      layerG.appendChild(e);
+      if (isOpen(s) && !L.locked) {
+        const h = e.cloneNode(); h.setAttribute('class', 'hit'); h.dataset.id = s.id;
+        h.setAttribute('stroke', 'transparent'); h.setAttribute('fill', 'none'); h.removeAttribute('stroke-dasharray'); h.removeAttribute('marker-start'); h.removeAttribute('marker-end');
+        h.setAttribute('stroke-width', Math.max(s.sw || 0, 12 / view.k)); h.removeAttribute('opacity');
+        layerG.appendChild(h);
+      }
+    }
+  }
+  renderGuides(); drawOverlay(); drawRulers();
+  $('zoomLbl').textContent = Math.round(view.k * 100) + '%';
+}
+function renderBoard() {
+  const bg = $('boardG'), B = docSet.board, k = view.k; bg.textContent = '';
+  stage.style.background = B.on ? '#dcdfe5' : '#f4f5f8';
+  $('gridBg').style.display = showGrid && !B.on ? '' : 'none';
+  if (!B.on) return;
+  mk('rect', { x: B.x + 2 / k, y: B.y + 3 / k, width: B.w, height: B.h, fill: 'rgba(0,0,0,.13)' }, bg);
+  mk('rect', { x: B.x, y: B.y, width: B.w, height: B.h, fill: '#fff' }, bg);
+  if (showGrid) mk('rect', { x: B.x, y: B.y, width: B.w, height: B.h, fill: 'url(#gridPatW)' }, bg);
+  mk('rect', { x: B.x, y: B.y, width: B.w, height: B.h, fill: 'none', stroke: '#b9bfcb', 'stroke-width': 1 / k }, bg);
+}
+function renderGuides() {
+  guideG.textContent = '';
+  if (!showGuides) return;
+  const k = view.k, E = 1e6;
+  guideG.style.pointerEvents = (tool === 'select' || tool === 'direct') ? '' : 'none';
+  guides.x.forEach((x, i) => {
+    mk('line', { x1: x, y1: -E, x2: x, y2: E, stroke: '#00a8ff', 'stroke-width': 1 / k, 'pointer-events': 'none' }, guideG);
+    mk('line', { x1: x, y1: -E, x2: x, y2: E, stroke: 'transparent', 'stroke-width': 7 / k, class: 'guide', 'data-axis': 'x', 'data-i': i, style: 'cursor:ew-resize' }, guideG);
+  });
+  guides.y.forEach((y, i) => {
+    mk('line', { x1: -E, y1: y, x2: E, y2: y, stroke: '#00a8ff', 'stroke-width': 1 / k, 'pointer-events': 'none' }, guideG);
+    mk('line', { x1: -E, y1: y, x2: E, y2: y, stroke: 'transparent', 'stroke-width': 7 / k, class: 'guide', 'data-axis': 'y', 'data-i': i, style: 'cursor:ns-resize' }, guideG);
+  });
+}
+function elBox(e) {
+  const b = e.getBBox(), m = layerG.getCTM().inverse().multiply(e.getCTM());
+  const pts = [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].map(([x, y]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]);
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+function subsBox(subs) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const add = (x, y) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; };
+  for (const sb of subs) for (const n of sb.nodes) { add(n.x, n.y); if (n.i) add(n.i[0], n.i[1]); if (n.o) add(n.o[0], n.o[1]); }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+function rawBox(s, e) {
+  if (s && s.type === 'text' && s.path) { const c = subsBox(s.path), p = s.size * 0.9; return { x: c.x - p, y: c.y - p, w: c.w + 2 * p, h: c.h + 2 * p }; }
+  return elBox(e);
+}
+function boxOf(id) {
+  const e = layerG.querySelector(`[data-id="${id}"]:not(.hit)`); if (!e) return null;
+  const s = byId(id), b = rawBox(s, e);
+  if (s && s.clip) {
+    const c = subsBox(s.clip), x = Math.max(b.x, c.x), y = Math.max(b.y, c.y), x1 = Math.min(b.x + b.w, c.x + c.w), y1 = Math.min(b.y + b.h, c.y + c.h);
+    return x1 > x && y1 > y ? { x, y, w: x1 - x, h: y1 - y } : c;
+  }
+  return b;
+}
+function union(a, b) { const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y); return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y }; }
+function selBox() { let r = null; for (const id of sel) { const b = boxOf(id); if (b) r = r ? union(r, b) : b; } return r; }
+function normRect(m) { return { x: Math.min(m.x0, m.x1), y: Math.min(m.y0, m.y1), w: Math.abs(m.x1 - m.x0), h: Math.abs(m.y1 - m.y0) }; }
+const HANDLES = [[0,0],[.5,0],[1,0],[1,.5],[1,1],[.5,1],[0,1],[0,.5]];
+const CURS = ['nwse-resize','ns-resize','nesw-resize','ew-resize','nwse-resize','ns-resize','nesw-resize','ew-resize'];
+
+function drawOverlay() {
+  overlay.textContent = '';
+  const k = view.k, sw = 1 / k, dash = `${4 / k} ${3 / k}`;
+  if (tool === 'direct') drawNodes();
+  else {
+    for (const id of sel) { const b = boxOf(id); if (b) mk('rect', { x: b.x, y: b.y, width: b.w, height: b.h, class: 'selbox', 'stroke-width': sw, 'stroke-dasharray': dash }, overlay); }
+    const showH = tool === 'select' && sel.size && (!drag || ['move', 'resize', 'rotate', 'corner'].includes(drag.mode));
+    if (showH) {
+      const b = selBox();
+      if (b) {
+        mk('rect', { x: b.x, y: b.y, width: b.w, height: b.h, class: 'selbox', 'stroke-width': sw }, overlay);
+        const hs = 8 / k, top = b.y, cx = b.x + b.w / 2;
+        mk('line', { x1: cx, y1: top, x2: cx, y2: top - 26 / k, stroke: '#4f8cff', 'stroke-width': sw }, overlay);
+        mk('circle', { cx, cy: top - 26 / k, r: 5 / k, class: 'rothandle', 'stroke-width': sw }, overlay);
+        HANDLES.forEach(([hx, hy], i) => mk('rect', { x: b.x + b.w * hx - hs / 2, y: b.y + b.h * hy - hs / 2, width: hs, height: hs, class: 'handle', 'data-h': i, 'stroke-width': sw, style: `cursor:${CURS[i]}` }, overlay));
+        const one = sel.size === 1 && byId([...sel][0]);
+        if (one && (one.type === 'rect' || one.type === 'path')) drawCornerWidgets(one, null);
+      }
+    }
+  }
+  if (offsetPreview) for (const r of offsetPreview) mk('path', { d: subsToD(r.subs), fill: 'rgba(255,0,255,.07)', 'fill-rule': 'evenodd', stroke: '#ff00ff', 'stroke-width': 1.3 / k, 'stroke-dasharray': `${5 / k} ${3 / k}`, 'pointer-events': 'none' }, overlay);
+  if (measure) drawMeasure();
+  if (repPreview) for (const pg of repPreview) mk('path', { d: 'M' + pg.map(q => r2(q[0]) + ' ' + r2(q[1])).join('L') + 'Z', fill: 'rgba(79,140,255,.08)', stroke: '#4f8cff', 'stroke-width': 1 / k, 'stroke-dasharray': `${4 / k} ${3 / k}`, 'pointer-events': 'none' }, overlay);
+  if (marquee) { const m = normRect(marquee); mk('rect', { x: m.x, y: m.y, width: m.w, height: m.h, class: 'marquee', 'stroke-width': sw }, overlay); }
+  if (penDraft) drawPenPreview();
+  if (hover && !drag && tool === 'scissors' && hover.best) {
+    mk('circle', { cx: hover.best.x, cy: hover.best.y, r: 5 / k, fill: '#fff', stroke: '#e5484d', 'stroke-width': 2 / k, 'pointer-events': 'none' }, overlay);
+  }
+  if (hover && !drag && tool === 'erase' && hover.id) {
+    const b = boxOf(hover.id);
+    if (b) mk('rect', { x: b.x - 3 / k, y: b.y - 3 / k, width: b.w + 6 / k, height: b.h + 6 / k, fill: 'rgba(229,72,77,.12)', stroke: '#e5484d', 'stroke-width': 1.5 / k, 'pointer-events': 'none' }, overlay);
+  }
+  if (drag && (drag.lines || drag.marks)) drawSnapFx(drag.lines || [], drag.marks || [], 1);
+  else if (hoverSnap) drawSnapFx(hoverSnap.lines, hoverSnap.marks, hoverSnap.fading ? 0.45 : 1);
+}
+function drawSnapFx(lines, marks, opacity) {
+  if (!lines.length && !marks.length) return;
+  const k = view.k, sw = 1 / k, C = '#ff2fa8';
+  const g = mk('g', { 'pointer-events': 'none', opacity }, overlay);
+  const r = svg.getBoundingClientRect(), x0 = -view.x / k, x1 = (r.width - view.x) / k, y0 = -view.y / k, y1 = (r.height - view.y) / k;
+  for (const l of lines) {
+    if (l.x1 != null) {
+      const dx = l.x2 - l.x1, dy = l.y2 - l.y1, L = Math.hypot(dx, dy) || 1, ex = dx / L * 14 / k, ey = dy / L * 14 / k;
+      mk('line', { x1: l.x1 - ex, y1: l.y1 - ey, x2: l.x2 + ex, y2: l.y2 + ey, stroke: C, 'stroke-width': sw, 'stroke-dasharray': `${4 / k} ${3 / k}` }, g);
+    }
+    else if (l.x != null) mk('line', { x1: l.x, y1: y0, x2: l.x, y2: y1, stroke: C, 'stroke-width': sw }, g);
+    else if (l.y != null) mk('line', { x1: x0, y1: l.y, x2: x1, y2: l.y, stroke: C, 'stroke-width': sw }, g);
+  }
+  for (const m of marks) {
+    if (m.kind === 'src' || m.kind === 'cursor') {
+      const a = 3.5 / k;
+      mk('path', { d: `M${m.x - a} ${m.y - a}L${m.x + a} ${m.y + a}M${m.x - a} ${m.y + a}L${m.x + a} ${m.y - a}`, stroke: C, 'stroke-width': 1.5 / k }, g);
+    } else {
+      const a = 5 / k;
+      if (m.kind === 'midte') mk('circle', { cx: m.x, cy: m.y, r: a, fill: 'none', stroke: C, 'stroke-width': 1.5 / k }, g);
+      else mk('rect', { x: m.x - a, y: m.y - a, width: 2 * a, height: 2 * a, fill: 'none', stroke: C, 'stroke-width': 1.5 / k }, g);
+      const t = mk('text', { x: m.x + 8 / k, y: m.y - 8 / k, 'font-size': 11 / k, 'font-family': 'system-ui, sans-serif', fill: C, 'font-weight': 600, stroke: '#fff', 'stroke-width': 3 / k, 'paint-order': 'stroke' }, g);
+      t.textContent = m.kind;
+    }
+  }
+}
+function drawNodes() {
+  const s = byId([...sel][0]);
+  if (!s || s.type === 'text' || s.type === 'image' || sel.size !== 1) return;
+  const k = view.k, sw = 1 / k, subs = shapeToSubs(s);
+  mk('path', { d: subsToD(subs), fill: 'none', stroke: '#4f8cff', 'stroke-width': sw, 'pointer-events': 'none' }, overlay);
+  const hg = mk('g', {}, overlay), ng = mk('g', {}, overlay);
+  subs.forEach((sb, si) => sb.nodes.forEach((n, ni) => {
+    const key = si + ':' + ni, on = nodeSel.has(key);
+    if (on) for (const w of ['i', 'o']) if (n[w]) {
+      mk('line', { x1: n.x, y1: n.y, x2: n[w][0], y2: n[w][1], stroke: '#4f8cff', 'stroke-width': sw, 'pointer-events': 'none' }, hg);
+      mk('circle', { cx: n[w][0], cy: n[w][1], r: 4 / k, class: 'dhandle', 'data-k': key, 'data-w': w, 'stroke-width': sw }, hg);
+    }
+    const hs = 7 / k;
+    mk('rect', { x: n.x - hs / 2, y: n.y - hs / 2, width: hs, height: hs, class: 'dnode', 'data-k': key, fill: on ? '#4f8cff' : '#fff', 'stroke-width': sw }, ng);
+  }));
+  const selCorners = cornerKeys(s, nodeSel.size ? nodeSel : null);
+  drawCornerWidgets(s, nodeSel.size ? new Set(selCorners) : null);
+}
+function drawCornerWidgets(s, only) {
+  const k = view.k, subs = shapeToSubs(s), g = mk('g', {}, overlay);
+  subs.forEach((sb, si) => sb.nodes.forEach((n, ni) => {
+    const key = si + ':' + ni;
+    if (only && !only.has(key)) return;
+    const ci = cornerInfo(sb, ni); if (!ci || ci.maxD * k < 12) return;
+    const r = effRadius(ci, n.r), dm = r > 0 ? r / Math.sin(ci.alpha) - r : 0;
+    const off = Math.max(14 / k, dm), cx = n.x + ci.bis[0] * off, cy = n.y + ci.bis[1] * off;
+    mk('circle', { cx, cy, r: 4.5 / k, class: 'cwidget', 'data-k': key, 'stroke-width': 1.3 / k }, g);
+    mk('circle', { cx, cy, r: 1.4 / k, fill: '#4f8cff', 'pointer-events': 'none' }, g);
+  }));
+}
+function drawPenPreview() {
+  const k = view.k, sw = 1 / k, sb = penDraft.s.subs[0], n = sb.nodes;
+  if (!n.length) return;
+  const last = n[n.length - 1];
+  if (penDraft.cursor && !drag && !sb.closed) {
+    const c = penDraft.cursor;
+    mk('path', { d: `M${last.x} ${last.y} C${(last.o || [last.x, last.y]).join(' ')} ${c.x} ${c.y} ${c.x} ${c.y}`, fill: 'none', stroke: '#4f8cff', 'stroke-width': sw, 'pointer-events': 'none' }, overlay);
+  }
+  for (const w of ['i', 'o']) if (last[w]) {
+    mk('line', { x1: last.x, y1: last.y, x2: last[w][0], y2: last[w][1], stroke: '#4f8cff', 'stroke-width': sw }, overlay);
+    mk('circle', { cx: last[w][0], cy: last[w][1], r: 3.5 / k, fill: '#4f8cff' }, overlay);
+  }
+  n.forEach((p, i) => {
+    const hs = (i === 0 && n.length > 1 ? 9 : 6) / k;
+    mk('rect', { x: p.x - hs / 2, y: p.y - hs / 2, width: hs, height: hs, fill: i === n.length - 1 ? '#4f8cff' : '#fff', stroke: '#4f8cff', 'stroke-width': sw, 'pointer-events': 'none' }, overlay);
+  });
+}
+
+/* ================= linealer ================= */
+function drawRulers() {
+  const rx = $('rulerX'), ry = $('rulerY');
+  [rx, ry, $('rulerCorner')].forEach(c => c.classList.toggle('hide', !showRulers));
+  if (!showRulers) return;
+  const dpr = window.devicePixelRatio || 1, W = stage.clientWidth, H = stage.clientHeight, k = view.k;
+  const u = UF(), cands = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000];
+  const stepU = cands.find(c => c * u * k >= 55) || 50000, minor = stepU * u / 5;
+  const setup = (c, w, h) => { c.width = w * dpr; c.height = h * dpr; c.style.width = w + 'px'; c.style.height = h + 'px'; const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.fillStyle = '#2a2e38'; x.fillRect(0, 0, w, h); x.strokeStyle = '#7d8496'; x.fillStyle = '#aab0bf'; x.font = '9px system-ui, sans-serif'; x.lineWidth = 1; return x; };
+  const cx = setup(rx, W, RS);
+  cx.beginPath();
+  for (let i = Math.floor((-view.x / k) / minor); ; i++) {
+    const t = i * minor, x = Math.round(t * k + view.x) + .5; if (x > W) break;
+    const major = i % 5 === 0; cx.moveTo(x, RS); cx.lineTo(x, major ? 2 : RS - 5);
+    if (major) cx.fillText(String(r2(t / u)), x + 3, 10);
+  }
+  cx.stroke(); cx.fillStyle = '#444b5a'; cx.fillRect(0, RS - 1, W, 1);
+  cx.fillStyle = '#7d8496'; cx.fillText(docSet.unit, W - 22, 10);
+  const cy = setup(ry, RS, H);
+  cy.beginPath();
+  for (let i = Math.floor((-view.y / k) / minor); ; i++) {
+    const t = i * minor, y = Math.round(t * k + view.y) + .5; if (y > H) break;
+    const major = i % 5 === 0; cy.moveTo(RS, y); cy.lineTo(major ? 2 : RS - 5, y);
+    if (major) { cy.save(); cy.translate(10, y + 3); cy.rotate(-Math.PI / 2); cy.textAlign = 'right'; cy.fillText(String(r2(t / u)), 0, 0); cy.restore(); }
+  }
+  cy.stroke(); cy.fillStyle = '#444b5a'; cy.fillRect(RS - 1, 0, 1, H);
+}
+function rulerDown(axis, e) {
+  if (!showGuides) { showGuides = true; $('bGuides').classList.add('on'); }
+  e.target.setPointerCapture(e.pointerId);
+  const p = toWorld(e);
+  guides[axis].push(axis === 'x' ? p.x : p.y);
+  drag = { mode: 'guide', axis, i: guides[axis].length - 1, targets: snapTargets({ all: true, noGuides: true }) };
+  render();
+}
+$('rulerX').addEventListener('pointerdown', e => rulerDown('y', e));
+$('rulerY').addEventListener('pointerdown', e => rulerDown('x', e));
+
+/* ================= geometri ================= */
+function mapPathPts(s, f) {
+  for (const sb of s.subs) for (const n of sb.nodes) {
+    [n.x, n.y] = f(n.x, n.y);
+    if (n.i) n.i = f(n.i[0], n.i[1]);
+    if (n.o) n.o = f(n.o[0], n.o[1]);
+  }
+}
+const extraSubs = s => [s.clip, s.type === 'text' ? s.path : null].filter(Boolean);
+function moveShape(s, dx, dy) { moveShape0(s, dx, dy); for (const q of extraSubs(s)) mapPathPts({ subs: q }, (x, y) => [x + dx, y + dy]); }
+function scaleShape(s, a, b) {
+  const ex = extraSubs(s);
+  if (ex.length) {
+    const sx = a.w > 1e-6 ? b.w / a.w : 1, sy = a.h > 1e-6 ? b.h / a.h : 1;
+    const fx = x => a.w > 1e-6 ? b.x + (x - a.x) * sx : x + (b.x - a.x), fy = y => a.h > 1e-6 ? b.y + (y - a.y) * sy : y + (b.y - a.y);
+    for (const q of ex) mapPathPts({ subs: q }, (x, y) => [fx(x), fy(y)]);
+  }
+  scaleShape0(s, a, b);
+}
+function rotateShape(s, cx, cy, deg) {
+  if (!deg) return;
+  const r = deg * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r);
+  for (const q of extraSubs(s)) mapPathPts({ subs: q }, (x, y) => [cx + (x - cx) * c - (y - cy) * sn, cy + (x - cx) * sn + (y - cy) * c]);
+  rotateShape0(s, cx, cy, deg);
+}
+function moveShape0(s, dx, dy) {
+  switch (s.type) {
+    case 'rect': case 'text': case 'image': s.x += dx; s.y += dy; break;
+    case 'ellipse': s.cx += dx; s.cy += dy; break;
+    case 'line': s.x1 += dx; s.y1 += dy; s.x2 += dx; s.y2 += dy; break;
+    case 'path': mapPathPts(s, (x, y) => [x + dx, y + dy]); break;
+  }
+}
+function scaleShape0(s, a, b) {
+  const sx = a.w > 1e-6 ? b.w / a.w : 1, sy = a.h > 1e-6 ? b.h / a.h : 1;
+  const fx = x => a.w > 1e-6 ? b.x + (x - a.x) * sx : x + (b.x - a.x);
+  const fy = y => a.h > 1e-6 ? b.y + (y - a.y) * sy : y + (b.y - a.y);
+  switch (s.type) {
+    case 'rect': {
+      const x1 = fx(s.x), x2 = fx(s.x + s.w), y1 = fy(s.y), y2 = fy(s.y + s.h);
+      s.x = Math.min(x1, x2); s.y = Math.min(y1, y2); s.w = Math.abs(x2 - x1); s.h = Math.abs(y2 - y1);
+      if (s.rx) s.rx *= Math.min(Math.abs(sx), Math.abs(sy)); break;
+    }
+    case 'image': {
+      const x1 = fx(s.x), x2 = fx(s.x + s.w), y1 = fy(s.y), y2 = fy(s.y + s.h);
+      s.x = Math.min(x1, x2); s.y = Math.min(y1, y2); s.w = Math.max(1, Math.abs(x2 - x1)); s.h = Math.max(1, Math.abs(y2 - y1)); break;
+    }
+    case 'ellipse': s.cx = fx(s.cx); s.cy = fy(s.cy); s.rx = Math.abs(s.rx * sx); s.ry = Math.abs(s.ry * sy); break;
+    case 'line': s.x1 = fx(s.x1); s.y1 = fy(s.y1); s.x2 = fx(s.x2); s.y2 = fy(s.y2); break;
+    case 'path': mapPathPts(s, (x, y) => [fx(x), fy(y)]); break;
+    case 'text': {
+      const k = Math.max(0.05, Math.abs(sy)), top = s.y - a.y;
+      s.size = Math.max(2, s.size * k);
+      s.x = sx >= 0 ? fx(s.x) : Math.min(b.x, b.x + b.w);
+      s.y = Math.min(b.y, b.y + b.h) + top * k; break;
+    }
+  }
+}
+function rotateShape0(s, cx, cy, deg) {
+  if (!deg) return;
+  const r = deg * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r);
+  const R = (x, y) => [cx + (x - cx) * c - (y - cy) * sn, cy + (x - cx) * sn + (y - cy) * c];
+  if (s.type === 'text') { [s.x, s.y] = R(s.x, s.y); s.rot = ((s.rot || 0) + deg) % 360; return; }
+  if (s.type === 'image') { const [ncx, ncy] = R(s.x + s.w / 2, s.y + s.h / 2); s.x = ncx - s.w / 2; s.y = ncy - s.h / 2; s.rot = ((s.rot || 0) + deg) % 360; return; }
+  if (s.type === 'ellipse' && Math.abs(s.rx - s.ry) < 1e-6) { [s.cx, s.cy] = R(s.cx, s.cy); return; }
+  if (s.type === 'line') { [s.x1, s.y1] = R(s.x1, s.y1); [s.x2, s.y2] = R(s.x2, s.y2); return; }
+  convertInPlace(s);
+  mapPathPts(s, R);
+}
+function simplify(pts, eps) {
+  if (pts.length < 3) return pts;
+  const d2 = (p, a, b) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
+    let t = L ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L : 0; t = Math.max(0, Math.min(1, t));
+    const x = a[0] + t * dx - p[0], y = a[1] + t * dy - p[1]; return x * x + y * y;
+  };
+  let maxD = 0, idx = 0;
+  for (let i = 1; i < pts.length - 1; i++) { const d = d2(pts[i], pts[0], pts[pts.length - 1]); if (d > maxD) { maxD = d; idx = i; } }
+  if (maxD > eps * eps) return simplify(pts.slice(0, idx + 1), eps).slice(0, -1).concat(simplify(pts.slice(idx), eps));
+  return [pts[0], pts[pts.length - 1]];
+}
+function smoothNodes(pts, closed) {
+  const N = pts.length;
+  return pts.map((p, i) => {
+    const n = { x: p[0], y: p[1] };
+    const a = pts[i - 1] || (closed ? pts[N - 1] : null), b = pts[i + 1] || (closed ? pts[0] : null);
+    if (a && b) { const tx = (b[0] - a[0]) / 6, ty = (b[1] - a[1]) / 6; n.i = [p[0] - tx, p[1] - ty]; n.o = [p[0] + tx, p[1] + ty]; }
+    return n;
+  });
+}
+function constrain45(a, q) {
+  const dx = q.x - a.x, dy = q.y - a.y, ang = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4), L = Math.hypot(dx, dy);
+  return { x: a.x + Math.cos(ang) * L, y: a.y + Math.sin(ang) * L };
+}
+
+/* ================= snap ================= */
+function toWorld(e) {
+  const r = svg.getBoundingClientRect();
+  return { x: (e.clientX - r.left - view.x) / view.k, y: (e.clientY - r.top - view.y) / view.k };
+}
+function snapTargets(opts = {}) {
+  const xs = [], ys = [], xsrc = [], ysrc = [], pts = [];
+  const skip = opts.skipPts;
+  const addPt = (x, y, kind) => {
+    if (skip && skip.has(Math.round(x * 100) + ',' + Math.round(y * 100))) return;
+    pts.push({ x, y, kind }); xs.push(x); xsrc.push({ x, y }); ys.push(y); ysrc.push({ x, y });
+  };
+  if (smart) for (const s of shapes) {
+    if (!opts.all && sel.has(s.id)) continue;
+    if (opts.exclude && opts.exclude === s.id && !skip) continue;
+    const L = layerOf(s.layer); if (!L || !L.visible) continue;
+    const b = boxOf(s.id); if (!b) continue;
+    xs.push(b.x, b.x + b.w); xsrc.push(null, null); ys.push(b.y, b.y + b.h); ysrc.push(null, null);
+    addPt(b.x + b.w / 2, b.y + b.h / 2, 'midte');
+    if (s.type === 'text' || s.type === 'image') { addPt(b.x, b.y, 'hjørne'); addPt(b.x + b.w, b.y, 'hjørne'); addPt(b.x, b.y + b.h, 'hjørne'); addPt(b.x + b.w, b.y + b.h, 'hjørne'); }
+    else {
+      const subs = shapeToSubs(s);
+      if (subs) for (const sb of subs) for (const n of sb.nodes) addPt(n.x, n.y, 'anker');
+    }
+  }
+  if (docSet.board.on && smart) {
+    const B = docSet.board;
+    xs.push(B.x, B.x + B.w / 2, B.x + B.w); xsrc.push(null, null, null); ys.push(B.y, B.y + B.h / 2, B.y + B.h); ysrc.push(null, null, null);
+    addPt(B.x, B.y, 'hjørne'); addPt(B.x + B.w, B.y, 'hjørne'); addPt(B.x, B.y + B.h, 'hjørne'); addPt(B.x + B.w, B.y + B.h, 'hjørne'); addPt(B.x + B.w / 2, B.y + B.h / 2, 'midte');
+  }
+  if (showGuides && !opts.noGuides) { for (const g of guides.x) { xs.push(g); xsrc.push(null); } for (const g of guides.y) { ys.push(g); ysrc.push(null); } }
+  return (xs.length || ys.length) ? { xs, ys, xsrc, ysrc, pts } : null;
+}
+let hoverCache = null;
+function hoverTargets() {
+  const key = lastState + '|' + view.k + '|' + layers.map(l => l.visible).join();
+  if (!hoverCache || hoverCache.key !== key) hoverCache = { key, tg: snapTargets({ all: true }) };
+  return hoverCache.tg;
+}
+function nearest(vals, tg, srcs, other) {
+  const th = 6 / view.k; let best = null;
+  vals.forEach(v => {
+    for (let i = 0; i < tg.length; i++) {
+      const d = tg[i] - v, ad = Math.abs(d);
+      if (ad >= th) continue;
+      // ved lige afstand: foretræk den kilde der ligger tættest på markøren langs den anden akse
+      const o = srcs && srcs[i] && other != null ? Math.abs(srcs[i][other.k] - other.v) : 1e9;
+      if (!best || ad < Math.abs(best.d) - 1e-9 || (Math.abs(ad - Math.abs(best.d)) < 1e-9 && o < best.o)) best = { d, t: tg[i], i, o };
+    }
+  });
+  return best;
+}
+function snapAll(p, tg) {
+  let x = p.x, y = p.y; const lines = [], marks = [];
+  if (!tg) return { x: gsn(x), y: gsn(y), lines, marks };
+  let hit = null, bd = 9 / view.k;
+  for (const q of tg.pts) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; hit = q; } }
+  if (hit) { marks.push({ x: hit.x, y: hit.y, kind: hit.kind, hit: true }); return { x: hit.x, y: hit.y, lines, marks, point: hit }; }
+  const nx = nearest([p.x], tg.xs, tg.xsrc, { k: 'y', v: p.y }), ny = nearest([p.y], tg.ys, tg.ysrc, { k: 'x', v: p.x });
+  x = nx ? nx.t : gsn(x); y = ny ? ny.t : gsn(y);
+  if (nx) { const src = tg.xsrc[nx.i]; if (src) { lines.push({ x1: src.x, y1: src.y, x2: x, y2: y }); marks.push({ x: src.x, y: src.y, kind: 'src' }); } else lines.push({ x: nx.t }); }
+  if (ny) { const src = tg.ysrc[ny.i]; if (src) { lines.push({ x1: src.x, y1: src.y, x2: x, y2: y }); marks.push({ x: src.x, y: src.y, kind: 'src' }); } else lines.push({ y: ny.t }); }
+  if (nx || ny) marks.push({ x, y, kind: 'cursor' });
+  return { x, y, lines, marks };
+}
+function snapValue(v, axis, tg) {
+  // til hjælpelinjer: snap en x- (lodret linje) eller y-værdi (vandret linje)
+  if (!tg) return { v: gsn(v), lines: [], marks: [] };
+  const arr = axis === 'x' ? tg.xs : tg.ys, srcs = axis === 'x' ? tg.xsrc : tg.ysrc;
+  const n = nearest([v], arr);
+  if (!n) return { v: gsn(v), lines: [], marks: [] };
+  const marks = [];
+  arr.forEach((t, i) => { if (Math.abs(t - n.t) < 1e-6 && srcs[i]) marks.push({ x: srcs[i].x, y: srcs[i].y, kind: 'src' }); });
+  return { v: n.t, lines: [axis === 'x' ? { x: n.t } : { y: n.t }], marks: marks.slice(0, 40) };
+}
+function snapDelta(box, dx, dy, tg) {
+  const lines = [];
+  if (tg && box) {
+    const bx = nearest([box.x + dx, box.x + box.w / 2 + dx, box.x + box.w + dx], tg.xs);
+    const by = nearest([box.y + dy, box.y + box.h / 2 + dy, box.y + box.h + dy], tg.ys);
+    if (bx) { dx += bx.d; lines.push({ x: bx.t }); }
+    if (by) { dy += by.d; lines.push({ y: by.t }); }
+  }
+  return { dx, dy, lines };
+}
+
+/* ================= stil ================= */
+function fillValue() {
+  if (style.fillType === 'none') return null;
+  if (style.fillType === 'solid') return style.fill;
+  return { type: style.fillType, stops: [[0, style.fill], [1, style.fill2]], angle: style.angle };
+}
+function newPaint() {
+  return { fill: fillValue(), stroke: style.noStroke ? null : style.stroke, sw: style.sw, op: style.op, dash: style.dash, cap: style.cap, join: style.join, arrS: style.arrS, arrE: style.arrE };
+}
+function setInputs(v) {
+  if (v.fill !== undefined) {
+    const f = v.fill;
+    const type = !f ? 'none' : typeof f === 'string' ? 'solid' : f.type;
+    $('fillType').value = type;
+    if (typeof f === 'string') $('fillC').value = toHex(f);
+    else if (f) { $('fillC').value = toHex(f.stops[0][1]); $('fillC2').value = toHex(f.stops[f.stops.length - 1][1]); $('gAng').value = f.angle || 0; }
+  }
+  if (v.stroke !== undefined) { $('strokeNone').checked = !v.stroke; if (v.stroke) $('strokeC').value = toHex(v.stroke); }
+  if (v.sw != null) { $('sw').value = v.sw; }
+  if (v.op != null) { $('op').value = Math.round(v.op * 100); }
+  if (v.dash != null) $('dash').value = v.dash || '';
+  if (v.cap) $('cap').value = v.cap;
+  if (v.join) $('join').value = v.join;
+  if (v.arrS !== undefined) $('arrS').value = v.arrS || '';
+  if (v.arrE !== undefined) $('arrE').value = v.arrE || '';
+  if (v.rx != null) $('rx').value = toU(v.rx);
+  if (v.size) $('fs').value = Math.round(v.size);
+  if (v.font) $('font').value = v.font;
+  if (v.bold != null) $('bold').checked = v.bold;
+  if (v.italic != null) $('italic').checked = v.italic;
+  if (v.align) $('talign').value = v.align;
+  syncLabels();
+}
+function syncLabels() {
+  $('swV').textContent = docSet.unit === 'px' ? $('sw').value + ' px' : `${toU(+$('sw').value)} ${docSet.unit}`; $('opV').textContent = $('op').value; $('angV').textContent = $('gAng').value + '°';
+  const ft = $('fillType').value, grad = ft === 'linear' || ft === 'radial';
+  $('rowFillC').classList.toggle('hide', ft === 'none');
+  $('fillC2').classList.toggle('hide', !grad);
+  $('rowAng').classList.toggle('hide', ft !== 'linear');
+  $('lblFill1').textContent = grad ? 'Farver' : 'Farve';
+}
+function readStyle(key) {
+  if (key === 'fill') { style.fillType = $('fillType').value; style.fill = $('fillC').value; style.fill2 = $('fillC2').value; style.angle = +$('gAng').value; }
+  if (key === 'stroke') { style.stroke = $('strokeC').value; style.noStroke = $('strokeNone').checked; }
+  if (key === 'sw') style.sw = +$('sw').value;
+  if (key === 'op') style.op = +$('op').value / 100;
+  if (key === 'dash') style.dash = $('dash').value;
+  if (key === 'cap') style.cap = $('cap').value;
+  if (key === 'join') style.join = $('join').value;
+  if (key === 'arrS') style.arrS = $('arrS').value;
+  if (key === 'arrE') style.arrE = $('arrE').value;
+  if (key === 'rx') style.rx = Math.max(0, (+$('rx').value || 0) * UF());
+  if (key === 'fs') style.size = +$('fs').value || 32;
+  if (key === 'font') style.font = $('font').value;
+  if (key === 'bold') style.bold = $('bold').checked;
+  if (key === 'italic') style.italic = $('italic').checked;
+  if (key === 'align') style.align = $('talign').value;
+}
+function applyStyle(key, doCommit) {
+  readStyle(key); syncLabels();
+  for (const id of sel) {
+    const s = byId(id); if (!s) continue;
+    if (key === 'fill' && s.type !== 'line') s.fill = fillValue();
+    if (key === 'stroke') s.stroke = style.noStroke ? null : style.stroke;
+    if (key === 'sw') s.sw = style.sw;
+    if (key === 'op') s.op = style.op;
+    if (key === 'dash') s.dash = style.dash;
+    if (key === 'cap') s.cap = style.cap;
+    if (key === 'join') s.join = style.join;
+    if (key === 'arrS') s.arrS = style.arrS;
+    if (key === 'arrE') s.arrE = style.arrE;
+    if (key === 'rx' && (s.type === 'rect' || s.type === 'path')) {
+      const only = tool === 'direct' && nodeSel.size ? nodeSel : null;
+      const keys = cornerKeys(s, only); if (only) keys.partial = true;
+      if (keys.length) setCornerRadius(s, keys, style.rx);
+    }
+    if (s.type === 'text') {
+      if (key === 'fs') s.size = style.size;
+      if (key === 'font') s.font = style.font;
+      if (key === 'bold') s.bold = style.bold;
+      if (key === 'italic') s.italic = style.italic;
+      if (key === 'align') s.align = style.align;
+    }
+  }
+  render(); if (doCommit) commit(); updateTransformFields();
+}
+const cx2d = document.createElement('canvas').getContext('2d');
+function toHex(c) {
+  cx2d.fillStyle = '#000000'; cx2d.fillStyle = c;
+  const v = cx2d.fillStyle; return /^#[0-9a-f]{6}$/i.test(v) ? v : '#000000';
+}
+function currentCornerR(s) {
+  if (!s || (s.type !== 'path' && s.type !== 'rect')) return null;
+  const only = tool === 'direct' && nodeSel.size ? nodeSel : null;
+  const k = cornerKeys(s, only)[0]; if (!k) return 0;
+  const [si, ni] = k.split(':').map(Number), n = shapeToSubs(s)[si].nodes[ni];
+  return n.r || 0;
+}
+function reflect() {
+  const s = byId([...sel][0]);
+  if (s) setInputs({ fill: s.type === 'line' ? undefined : s.fill, stroke: s.stroke, sw: s.sw, op: s.op, dash: s.dash, cap: s.cap, join: s.join, arrS: s.arrS || '', arrE: s.arrE || '',
+    rx: s.type === 'rect' && !(tool === 'direct' && nodeSel.size) ? (s.rx || 0) : currentCornerR(s), size: s.type === 'text' ? s.size : null, font: s.type === 'text' ? s.font || 'sans' : null,
+    bold: s.type === 'text' ? !!s.bold : null, italic: s.type === 'text' ? !!s.italic : null, align: s.type === 'text' ? s.align || 'start' : null });
+  else setInputs({ fill: fillValue(), stroke: style.noStroke ? null : style.stroke, sw: style.sw, op: style.op, dash: style.dash, cap: style.cap, join: style.join, arrS: style.arrS, arrE: style.arrE, rx: style.rx, size: style.size, font: style.font, bold: style.bold, italic: style.italic });
+  updatePanels(); updateTransformFields(); renderLayers(); renderSwatches(); updateHint();
+}
+function updatePanels() {
+  const types = new Set([...sel].map(id => byId(id)?.type));
+  $('secText').classList.toggle('hide', !(tool === 'text' || types.has('text')));
+  $('secStar').classList.toggle('hide', tool !== 'star');
+  $('secImage').classList.toggle('hide', !types.has('image'));
+  $('secNodes').classList.toggle('hide', tool !== 'direct');
+  $('rowArr').classList.toggle('hide', !(['line', 'pen', 'pencil'].includes(tool) || [...sel].some(id => { const q = byId(id); return q && isOpen(q); })));
+  const one = sel.size === 1 && byId([...sel][0]);
+  const showRx = tool === 'rect' || types.has('rect') || (one && one.type === 'path' && cornerKeys(one).length > 0);
+  $('rowRx').classList.toggle('hide', !showRx);
+  $('rxLbl').textContent = tool === 'direct' && nodeSel.size ? 'Radius (valgte hjørner)' : 'Hjørneradius';
+}
+function updateTransformFields() {
+  const b = sel.size ? selBox() : null;
+  for (const [id, v] of [['tX', b && b.x], ['tY', b && b.y], ['tW', b && b.w], ['tH', b && b.h]]) {
+    const el = $(id); el.disabled = !b; if (document.activeElement !== el) el.value = b ? toU(v) : '';
+  }
+  $('tRot').disabled = !b;
+}
+
+/* ================= værktøjer ================= */
+const HINTS = {
+  select: 'Klik for at vælge · Shift+klik: flere · træk: markér område · håndtag: skalér · cirkel øverst: rotér',
+  direct: 'Klik på en figur for at se ankerpunkter · træk punkter/håndtag · dobbeltklik på stien: nyt punkt',
+  pen: 'Klik: hjørnepunkt · klik+træk: kurve · klik på første punkt: luk · Enter/Esc: afslut',
+  pencil: 'Tegn frit – stien udglattes automatisk',
+  line: 'Træk for at tegne en linje · Shift = 45° trin',
+  rect: 'Træk for at tegne · Shift = kvadrat · Alt = fra midten',
+  ellipse: 'Træk for at tegne · Shift = cirkel · Alt = fra midten',
+  star: 'Træk fra midten · Shift = lige opret · indstil hjørner i panelet',
+  text: 'Klik og skriv · Enter = ny linje · Esc eller klik udenfor = færdig',
+  scissors: 'Klik på kanten af en figur for at klippe den over · lukkede figurer åbnes, åbne stier deles i to',
+  erase: 'Klik på et objekt for at slette det · hold museknappen nede og træk hen over flere',
+  measure: 'Træk for at måle afstand og vinkel · snapper til punkter · Shift = 45° trin',
+  zoom: 'Klik: zoom ind · Alt+klik: zoom ud · træk en ramme: zoom til området',
+  eyedrop: 'Klik på et objekt for at kopiere dets udseende til det valgte',
+  hand: 'Træk for at panorere'
+};
+const CURSOR = { select: 'default', direct: 'default', text: 'text', hand: 'grab', eyedrop: 'copy', erase: 'pointer', scissors: 'crosshair', zoom: 'zoom-in' };
+function toolCursor() { return CURSOR[tool] || 'crosshair'; }
+function setTool(t) {
+  finishPen(); commitText();
+  tool = t; nodeSel.clear(); hover = null; hoverSnap = null; measure = null;
+  if (t === 'direct' && sel.size > 1) sel = new Set([[...sel][0]]);
+  document.querySelectorAll('#tools button').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
+  svg.style.cursor = toolCursor();
+  render(); reflect();
+}
+function updateHint(extra) {
+  $('hint').textContent = extra || (HINTS[tool] + (sel.size ? `  —  ${sel.size} valgt` : ''));
+}
+function canDraw() {
+  const L = layerOf(activeLayer);
+  if (!L.visible || L.locked) { flash('Det aktive lag er skjult eller låst'); return false; }
+  return true;
+}
+function groupOf(id) { const s = byId(id); return s && s.g ? shapes.filter(x => x.g === s.g).map(x => x.id) : [id]; }
+const origSel = () => [...sel].map(i => clone(byId(i)));
+
+/* ================= mus ================= */
+const SNAP_TOOLS = ['pen', 'line', 'rect', 'ellipse', 'star', 'text', 'pencil', 'measure'];
+function setHoverSnap(q) {
+  if (q) { clearTimeout(hoverFade); hoverFade = null; hoverSnap = { lines: q.lines, marks: q.marks }; return; }
+  if (hoverSnap && !hoverFade && !hoverSnap.fading) {
+    hoverSnap.fading = true;
+    hoverFade = setTimeout(() => { hoverSnap = null; hoverFade = null; drawOverlay(); }, 450);
+  }
+}
+svg.addEventListener('pointerdown', e => {
+  if (editingText) { commitText(); if (tool !== 'text') return; }
+  const p = toWorld(e);
+  if (e.button === 1 || spaceDown || (tool === 'hand' && e.button === 0)) {
+    svg.setPointerCapture(e.pointerId);
+    drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y }; svg.style.cursor = 'grabbing'; e.preventDefault(); return;
+  }
+  if (e.button !== 0) return;
+  const tgt = e.target, id = tgt.dataset && tgt.dataset.id, cls = tgt.getAttribute('class') || '';
+  const now = performance.now(), dbl = lastDown && now - lastDown.t < 400 && Math.hypot(e.clientX - lastDown.x, e.clientY - lastDown.y) < 6;
+  lastDown = dbl ? null : { t: now, x: e.clientX, y: e.clientY };
+  if (dbl && handleDouble(e, p, tgt, id, cls)) return;
+  svg.setPointerCapture(e.pointerId);
+  if ((tool === 'select' || tool === 'direct') && cls === 'guide') { drag = { mode: 'guide', axis: tgt.dataset.axis, i: +tgt.dataset.i, targets: snapTargets({ all: true, noGuides: true }) }; return; }
+  switch (tool) {
+    case 'select': return downSelect(e, p, tgt, id, cls);
+    case 'direct': return downDirect(e, p, tgt, id, cls);
+    case 'rect': case 'ellipse': case 'line': case 'star': return downDraw(e, p);
+    case 'pen': return downPen(e, p);
+    case 'pencil': return downPencil(e, p);
+    case 'text': e.preventDefault(); if (canDraw()) startText(null, snapAll(p, snapTargets({ all: true }))); return;
+    case 'eyedrop': return eyedrop(id);
+    case 'zoom': marquee = { x0: p.x, y0: p.y, x1: p.x, y1: p.y }; drag = { mode: 'zoomBox', alt: e.altKey }; return;
+    case 'measure': { const tg = hoverTargets(), q = snapAll(p, tg); measure = { a: { x: q.x, y: q.y }, b: { x: q.x, y: q.y } }; hoverSnap = null; drag = { mode: 'measure', targets: tg }; drawOverlay(); return; }
+    case 'scissors': return scissorsCut(p, id);
+    case 'erase': { const set = new Set(); drag = { mode: 'erase', set }; eraseAt(e.clientX, e.clientY, set); return; }
+  }
+});
+
+function downSelect(e, p, tgt, id, cls) {
+  const h = tgt.dataset.h;
+  if (cls === 'cwidget') return startCorner(e, p, tgt, false);
+  if (h != null) { drag = { mode: 'resize', h: HANDLES[+h], box: selBox(), orig: origSel(), targets: snapTargets() }; return; }
+  if (cls === 'rothandle') {
+    const b = selBox(), c = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+    drag = { mode: 'rotate', c, a0: Math.atan2(p.y - c.y, p.x - c.x), orig: origSel() }; return;
+  }
+  if (id) {
+    const ids = groupOf(id);
+    if (e.shiftKey) { const has = ids.every(i => sel.has(i)); ids.forEach(i => has ? sel.delete(i) : sel.add(i)); }
+    else if (!sel.has(id)) sel = new Set(ids);
+    if (e.altKey && sel.size) {
+      const gmap = {};
+      const copies = shapes.filter(s => sel.has(s.id)).map(s => { const c = clone(s); c.id = uid(); if (c.g) c.g = gmap[c.g] || (gmap[c.g] = uid('g')); return c; });
+      shapes.push(...copies); sel = new Set(copies.map(c => c.id));
+    }
+    render();
+    drag = { mode: 'move', p0: p, orig: origSel(), box: selBox(), targets: snapTargets() };
+    reflect(); return;
+  }
+  if (!e.shiftKey) sel.clear();
+  marquee = { x0: p.x, y0: p.y, x1: p.x, y1: p.y, add: new Set(sel) };
+  drag = { mode: 'marquee' }; render(); reflect();
+}
+
+function startCorner(e, p, tgt, direct) {
+  const s = byId([...sel][0]); if (!s) return;
+  const key = tgt.dataset.k;
+  let keys;
+  if (!direct) keys = cornerKeys(s);
+  else { keys = nodeSel.has(key) ? cornerKeys(s, nodeSel) : [key]; if (e.altKey) keys = cornerKeys(s); }
+  const rectAll = s.type === 'rect' && keys.length === 4;
+  if (s.type === 'rect' && !rectAll) convertInPlace(s);
+  const [si, ni] = key.split(':').map(Number), sb = shapeToSubs(s)[si], ci = cornerInfo(sb, ni);
+  if (!ci) return;
+  const r0 = effRadius(ci, sb.nodes[ni].r), t0 = (p.x - ci.P.x) * ci.bis[0] + (p.y - ci.P.y) * ci.bis[1];
+  drag = { mode: 'corner', s, keys, ci: { ...ci, P: { x: ci.P.x, y: ci.P.y } }, r0, t0, rectAll };
+  render();
+}
+function setCornerRadius(s, keys, r) {
+  r = Math.max(0, Math.round(r * 2) / 2);
+  if (s.type === 'rect' && keys.length === 4 && !keys.partial) { s.rx = Math.min(r, s.w / 2, s.h / 2); return s.rx; }
+  if (s.type === 'rect') convertInPlace(s);
+  let shown = 0;
+  for (const k of keys) {
+    const n = nodeAt(s, k); if (!n) continue;
+    const [si, ni] = k.split(':').map(Number), ci = cornerInfo(s.subs[si], ni);
+    const rr = ci ? Math.min(r, Math.round(ci.maxD * Math.tan(ci.alpha) * 2) / 2) : r;
+    if (rr > 0) n.r = rr; else delete n.r;
+    shown = Math.max(shown, rr);
+  }
+  return shown;
+}
+function ensurePath(s) { if (s && s.type !== 'path') convertInPlace(s); }
+function nodeAt(s, key) { const [si, ni] = key.split(':').map(Number); return s.subs[si] && s.subs[si].nodes[ni]; }
+function downDirect(e, p, tgt, id, cls) {
+  const s0 = byId([...sel][0]);
+  if (cls === 'cwidget' && s0) return startCorner(e, p, tgt, true);
+  if (cls === 'dnode' && s0) {
+    const k = tgt.dataset.k;
+    if (e.shiftKey) { nodeSel.has(k) ? nodeSel.delete(k) : nodeSel.add(k); }
+    else if (!nodeSel.has(k)) nodeSel = new Set([k]);
+    ensurePath(s0);
+    const n0 = nodeAt(s0, k), skipPts = new Set([...nodeSel].map(key => { const nn = nodeAt(s0, key); return nn ? Math.round(nn.x * 100) + ',' + Math.round(nn.y * 100) : ''; }));
+    reflect();
+    drag = { mode: 'nodes', p0: p, orig: clone(s0), s: s0, anchor: n0 ? { x: n0.x, y: n0.y } : null, targets: snapTargets({ all: true, skipPts }) }; render(); return;
+  }
+  if (cls === 'dhandle' && s0) { ensurePath(s0); drag = { mode: 'handle', k: tgt.dataset.k, w: tgt.dataset.w, orig: clone(s0), s: s0 }; return; }
+  if (id) {
+    if (!sel.has(id) || sel.size !== 1) { sel = new Set([id]); nodeSel.clear(); }
+    render();
+    drag = { mode: 'move', p0: p, orig: [clone(byId(id))], box: boxOf(id), targets: snapTargets() };
+    reflect(); return;
+  }
+  if (s0 && s0.type !== 'text') {
+    if (!e.shiftKey) nodeSel = new Set();
+    marquee = { x0: p.x, y0: p.y, x1: p.x, y1: p.y, add: new Set(nodeSel) };
+    drag = { mode: 'nodeMarquee', s: s0 }; render(); return;
+  }
+  sel.clear(); nodeSel.clear(); render(); reflect();
+}
+
+function downDraw(e, p) {
+  if (!canDraw()) return;
+  sel.clear(); render();
+  const targets = snapTargets({ all: true }), q = snapAll(p, targets);
+  const s = { id: uid(), type: tool === 'star' ? 'path' : tool, layer: activeLayer, ...newPaint() };
+  if (tool === 'rect') Object.assign(s, { x: q.x, y: q.y, w: 0, h: 0, rx: style.rx });
+  if (tool === 'ellipse') Object.assign(s, { cx: q.x, cy: q.y, rx: 0, ry: 0 });
+  if (tool === 'line') { Object.assign(s, { x1: q.x, y1: q.y, x2: q.x, y2: q.y, fill: null }); if (!s.stroke) s.stroke = style.stroke; }
+  if (tool === 'star') Object.assign(s, { subs: [{ closed: true, nodes: [] }], fillRule: 'nonzero' });
+  shapes.push(s);
+  drag = { mode: 'draw', s, p0: { x: q.x, y: q.y }, targets, lines: q.lines, marks: q.marks }; render();
+}
+function starNodes(c, R, ang) {
+  const n = Math.max(3, Math.min(40, +$('sides').value || 5)), star = $('isStar').checked, inner = Math.max(.05, Math.min(.95, (+$('inner').value || 45) / 100));
+  const m = star ? n * 2 : n, out = [];
+  for (let i = 0; i < m; i++) { const a = ang + i * 2 * Math.PI / m, r = star && i % 2 ? R * inner : R; out.push({ x: c.x + r * Math.cos(a), y: c.y + r * Math.sin(a) }); }
+  return out;
+}
+function downPencil(e, p) {
+  if (!canDraw()) return;
+  sel.clear();
+  const s = { id: uid(), type: 'path', layer: activeLayer, ...newPaint(), fill: null, subs: [{ closed: false, nodes: [{ x: p.x, y: p.y }] }], fillRule: 'nonzero' };
+  if (!s.stroke) s.stroke = style.stroke;
+  shapes.push(s); drag = { mode: 'pencil', s, raw: [[p.x, p.y]] }; render();
+}
+function downPen(e, p) {
+  if (!penDraft) {
+    if (!canDraw()) return;
+    sel.clear(); render();
+    const s = { id: uid(), type: 'path', layer: activeLayer, ...newPaint(), fill: null, subs: [{ closed: false, nodes: [] }], fillRule: 'nonzero' };
+    if (!s.stroke) s.stroke = style.stroke;
+    penDraft = { s, wantFill: fillValue(), targets: snapTargets({ all: true }) };
+    shapes.push(s);
+  }
+  const nodes = penDraft.s.subs[0].nodes;
+  let q = snapAll(p, penDraft.targets);
+  if (nodes.length >= 2 && Math.hypot(p.x - nodes[0].x, p.y - nodes[0].y) < 8 / view.k) {
+    penDraft.s.subs[0].closed = true;
+    drag = { mode: 'penHandle', node: nodes[0], closing: true }; render(); return;
+  }
+  if (e.shiftKey && nodes.length) q = constrain45(nodes[nodes.length - 1], q);
+  const n = { x: q.x, y: q.y }; nodes.push(n);
+  penDraft.targets = snapTargets({ all: true }); hoverSnap = null;
+  drag = { mode: 'penHandle', node: n, lines: q.lines, marks: q.marks }; render();
+}
+function finishPen() {
+  if (!penDraft) return;
+  const { s, wantFill } = penDraft; penDraft = null;
+  const sb = s.subs[0];
+  sb.nodes = sb.nodes.filter((n, i, a) => i === 0 || Math.hypot(n.x - a[i - 1].x, n.y - a[i - 1].y) > 0.5);
+  if (sb.closed) s.fill = wantFill;
+  if (sb.nodes.length < 2) { shapes = shapes.filter(x => x !== s); }
+  else { sel = new Set([s.id]); commit(); }
+  render(); reflect();
+}
+function eyedrop(id) {
+  const src = id && byId(id); if (!src || src.type === 'image') return;
+  const keys = ['fill', 'stroke', 'sw', 'op', 'dash', 'cap', 'join'];
+  for (const sid of sel) { const s = byId(sid); if (s === src) continue; for (const k of keys) { if (k === 'fill' && s.type === 'line') continue; s[k] = clone(src[k] === undefined ? null : src[k]); } }
+  if (src.type !== 'line') {
+    const f = src.fill; style.fillType = !f ? 'none' : typeof f === 'string' ? 'solid' : f.type;
+    if (typeof f === 'string') style.fill = f; else if (f) { style.fill = f.stops[0][1]; style.fill2 = f.stops[f.stops.length - 1][1]; style.angle = f.angle || 0; }
+  }
+  style.noStroke = !src.stroke; if (src.stroke) style.stroke = src.stroke;
+  Object.assign(style, { sw: src.sw, op: src.op, dash: src.dash || '', cap: src.cap || 'round', join: src.join || 'round' });
+  commit(); render(); reflect(); flash(sel.size ? 'Udseende kopieret til det valgte' : 'Udseende gemt som standard for nye figurer', true);
+}
+
+window.addEventListener('pointermove', e => {
+  const p = toWorld(e);
+  if (!drag && (tool === 'scissors' || tool === 'erase')) {
+    const el = e.target, id = el && el.dataset && el.dataset.id;
+    const h = tool === 'scissors' ? cutTarget(p, id) : (id && byId(id) ? { id } : null);
+    if (JSON.stringify(h && (h.best || h.id)) !== JSON.stringify(hover && (hover.best || hover.id))) { hover = h; drawOverlay(); }
+    return;
+  }
+  if (drag && drag.mode === 'erase') { eraseAt(e.clientX, e.clientY, drag.set); return; }
+  if (!drag && SNAP_TOOLS.includes(tool) && e.target && (e.target === svg || svg.contains(e.target))) {
+    const tg = penDraft ? penDraft.targets : hoverTargets();
+    let q = snapAll(p, tg);
+    if (penDraft && e.shiftKey && penDraft.s.subs[0].nodes.length) { const c = constrain45(penDraft.s.subs[0].nodes.slice(-1)[0], p); q = { x: c.x, y: c.y, lines: [], marks: [] }; }
+    if (penDraft) penDraft.cursor = q;
+    setHoverSnap(q.lines.length || q.marks.length ? q : null);
+    drawOverlay(); return;
+  }
+  if (!drag) return;
+  const m = drag.mode;
+  if (m === 'pan') { view.x = drag.vx + e.clientX - drag.sx; view.y = drag.vy + e.clientY - drag.sy; render(); return; }
+  if (m === 'guide') {
+    const r = snapValue(drag.axis === 'x' ? p.x : p.y, drag.axis, drag.targets);
+    guides[drag.axis][drag.i] = r.v; drag.lines = r.lines; drag.marks = r.marks;
+    render(); updateHint(`${drag.axis === 'x' ? 'X' : 'Y'}: ${fmtU(r.v)}` + (r.lines.length ? '  —  fastgjort' : '')); return;
+  }
+  if (m === 'move') {
+    let dx = p.x - drag.p0.x, dy = p.y - drag.p0.y;
+    if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+    dx = gsn(dx); dy = gsn(dy);
+    const r = snapDelta(drag.box, dx, dy, drag.targets); dx = r.dx; dy = r.dy; drag.lines = r.lines;
+    drag.moved = drag.moved || Math.hypot(dx, dy) > 0;
+    drag.orig.forEach(o => { const s = byId(o.id); restoreFrom(s, o); moveShape(s, dx, dy); });
+    render(); updateTransformFields(); return;
+  }
+  if (m === 'resize') {
+    const b = drag.box, [hx, hy] = drag.h, q = snapAll(p, drag.targets); drag.lines = q.lines; drag.marks = q.marks;
+    let x0 = b.x, y0 = b.y, x1 = b.x + b.w, y1 = b.y + b.h;
+    if (hx === 0) x0 = q.x; if (hx === 1) x1 = q.x;
+    if (hy === 0) y0 = q.y; if (hy === 1) y1 = q.y;
+    if ((e.shiftKey || $('tLock').checked) && hx !== .5 && hy !== .5 && b.w > 0 && b.h > 0) {
+      const ax = hx === 0 ? b.x + b.w : b.x, ay = hy === 0 ? b.y + b.h : b.y;
+      const sc = Math.max(Math.abs(q.x - ax) / b.w, Math.abs(q.y - ay) / b.h), nw = b.w * sc, nh = b.h * sc;
+      x0 = hx === 0 ? ax - nw : ax; x1 = x0 + nw; y0 = hy === 0 ? ay - nh : ay; y1 = y0 + nh;
+    }
+    let nb = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    if (Math.abs(nb.w) < 1) nb.w = nb.w < 0 ? -1 : 1;
+    if (Math.abs(nb.h) < 1) nb.h = nb.h < 0 ? -1 : 1;
+    drag.orig.forEach(o => { const s = byId(o.id); restoreFrom(s, o); scaleShape(s, b, nb); });
+    render(); updateTransformFields(); updateHint(`B ${fmtU(Math.abs(nb.w))} × H ${fmtU(Math.abs(nb.h))}`); return;
+  }
+  if (m === 'rotate') {
+    let deg = (Math.atan2(p.y - drag.c.y, p.x - drag.c.x) - drag.a0) * 180 / Math.PI;
+    if (e.shiftKey) deg = Math.round(deg / 15) * 15;
+    drag.orig.forEach(o => { const s = byId(o.id); restoreFrom(s, o); rotateShape(s, drag.c.x, drag.c.y, deg); });
+    render(); updateHint(`Rotation ${Math.round(((deg % 360) + 540) % 360 - 180)}°`); return;
+  }
+  if (m === 'zoomBox') { marquee.x1 = p.x; marquee.y1 = p.y; drawOverlay(); return; }
+  if (m === 'measure') {
+    let q = snapAll(p, drag.targets);
+    if (e.shiftKey) { const c = constrain45(measure.a, p); q = { x: c.x, y: c.y, lines: [], marks: [] }; }
+    measure.b = { x: q.x, y: q.y }; drag.lines = q.lines; drag.marks = q.marks;
+    drawOverlay(); updateHint(measureText()); return;
+  }
+  if (m === 'marquee' || m === 'nodeMarquee') {
+    marquee.x1 = p.x; marquee.y1 = p.y;
+    const r = normRect(marquee);
+    const inside = (x, y) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+    if (m === 'marquee') {
+      sel = new Set(marquee.add);
+      for (const s of shapes) {
+        const b = boxOf(s.id);
+        if (b && b.x < r.x + r.w && b.x + b.w > r.x && b.y < r.y + r.h && b.y + b.h > r.y) groupOf(s.id).forEach(i => sel.add(i));
+      }
+      updateHint();
+    } else {
+      nodeSel = new Set(marquee.add);
+      shapeToSubs(drag.s).forEach((sb, si) => sb.nodes.forEach((n, ni) => { if (inside(n.x, n.y)) nodeSel.add(si + ':' + ni); }));
+    }
+    render(); return;
+  }
+  if (m === 'corner') {
+    const ci = drag.ci, t = (p.x - ci.P.x) * ci.bis[0] + (p.y - ci.P.y) * ci.bis[1];
+    const f = 1 / Math.sin(ci.alpha) - 1;
+    let r = drag.r0 + (t - drag.t0) / (f > 0.02 ? f : 0.02);
+    r = Math.min(r, ci.maxD * Math.tan(ci.alpha) * (drag.keys.length > 1 ? 4 : 1));
+    if (gridSnap) r = Math.round(r);
+    r = setCornerRadius(drag.s, drag.keys, r);
+    render(); updateHint(`Hjørneradius ${fmtU(r)}  —  ${drag.keys.length} hjørne${drag.keys.length > 1 ? 'r' : ''}`); return;
+  }
+  if (m === 'nodes') {
+    let dx = p.x - drag.p0.x, dy = p.y - drag.p0.y;
+    if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+    if (drag.anchor) {
+      const q = snapAll({ x: drag.anchor.x + dx, y: drag.anchor.y + dy }, drag.targets);
+      if (!e.shiftKey || dx) dx = q.x - drag.anchor.x; if (!e.shiftKey || dy) dy = q.y - drag.anchor.y;
+      drag.lines = q.lines; drag.marks = q.marks;
+    } else { dx = gsn(dx); dy = gsn(dy); }
+    restoreFrom(drag.s, drag.orig); drag.moved = true;
+    for (const k of nodeSel) { const n = nodeAt(drag.s, k); if (!n) continue; n.x += dx; n.y += dy; if (n.i) n.i = [n.i[0] + dx, n.i[1] + dy]; if (n.o) n.o = [n.o[0] + dx, n.o[1] + dy]; }
+    render(); return;
+  }
+  if (m === 'handle') {
+    restoreFrom(drag.s, drag.orig); drag.moved = true;
+    const n = nodeAt(drag.s, drag.k), w = drag.w, ow = w === 'i' ? 'o' : 'i';
+    const q = { x: gsn(p.x), y: gsn(p.y) };
+    n[w] = [q.x, q.y];
+    if (!e.altKey && n[ow]) {
+      const len = Math.hypot(n[ow][0] - n.x, n[ow][1] - n.y), dx = q.x - n.x, dy = q.y - n.y, L = Math.hypot(dx, dy) || 1;
+      n[ow] = [n.x - dx / L * len, n.y - dy / L * len];
+    }
+    render(); return;
+  }
+  if (m === 'draw') {
+    const s = drag.s, a = drag.p0, q = snapAll(p, drag.targets); drag.lines = q.lines; drag.marks = q.marks;
+    let dx = q.x - a.x, dy = q.y - a.y;
+    if (s.type === 'line') {
+      const c = e.shiftKey ? constrain45(a, q) : q; s.x2 = c.x; s.y2 = c.y;
+      updateHint(`Længde ${fmtU(Math.hypot(s.x2 - s.x1, s.y2 - s.y1))}`);
+    } else if (tool === 'star') {
+      const R = Math.hypot(dx, dy), ang = e.shiftKey ? -Math.PI / 2 : Math.atan2(dy, dx);
+      s.subs[0].nodes = starNodes(a, R, ang); updateHint(`Radius ${fmtU(R)}`);
+    } else {
+      if (e.shiftKey) { const mm = Math.max(Math.abs(dx), Math.abs(dy)); dx = Math.sign(dx || 1) * mm; dy = Math.sign(dy || 1) * mm; }
+      if (e.altKey) {
+        if (s.type === 'rect') Object.assign(s, { x: a.x - Math.abs(dx), y: a.y - Math.abs(dy), w: 2 * Math.abs(dx), h: 2 * Math.abs(dy) });
+        else Object.assign(s, { cx: a.x, cy: a.y, rx: Math.abs(dx), ry: Math.abs(dy) });
+      } else if (s.type === 'rect') Object.assign(s, { x: Math.min(a.x, a.x + dx), y: Math.min(a.y, a.y + dy), w: Math.abs(dx), h: Math.abs(dy) });
+      else Object.assign(s, { cx: a.x + dx / 2, cy: a.y + dy / 2, rx: Math.abs(dx) / 2, ry: Math.abs(dy) / 2 });
+      const W = s.type === 'rect' ? s.w : s.rx * 2, H = s.type === 'rect' ? s.h : s.ry * 2;
+      updateHint(`B ${fmtU(W)} × H ${fmtU(H)}`);
+    }
+    render(); return;
+  }
+  if (m === 'pencil') {
+    const raw = drag.raw, l = raw[raw.length - 1];
+    if (Math.hypot(p.x - l[0], p.y - l[1]) > 1.5 / view.k) { raw.push([p.x, p.y]); drag.s.subs[0].nodes = raw.map(q => ({ x: q[0], y: q[1] })); render(); }
+    return;
+  }
+  if (m === 'penHandle') {
+    const n = drag.node, dx = p.x - n.x, dy = p.y - n.y;
+    if (Math.hypot(dx, dy) * view.k > 3) { n.o = [n.x + dx, n.y + dy]; if (!e.altKey) n.i = [n.x - dx, n.y - dy]; }
+    render();
+  }
+});
+
+function endDrag(e) {
+  if (!drag) return;
+  const d = drag; drag = null;
+  const m = d.mode;
+  if (m === 'pan') { svg.style.cursor = spaceDown ? 'grab' : toolCursor(); return; }
+  if (m === 'guide') {
+    const r = stage.getBoundingClientRect();
+    const out = d.axis === 'x' ? (e.clientX - r.left < RS || e.clientX > r.right) : (e.clientY - r.top < RS || e.clientY > r.bottom);
+    if (out) guides[d.axis].splice(d.i, 1);
+    commit(); render(); return;
+  }
+  if (['move', 'resize', 'rotate', 'nodes', 'handle', 'corner'].includes(m)) { commit(); render(); reflect(); return; }
+  if (m === 'zoomBox') {
+    const r = normRect(marquee), W = svg.clientWidth, H = svg.clientHeight; marquee = null;
+    if (r.w * view.k < 5 && r.h * view.k < 5) { const b = svg.getBoundingClientRect(); zoomAt(e.clientX - b.left, e.clientY - b.top, (d.alt || e.altKey) ? 1 / 1.6 : 1.6); }
+    else { const k = Math.min(64, Math.min(W / r.w, H / r.h) * 0.95); view = { k, x: W / 2 - (r.x + r.w / 2) * k, y: H / 2 - (r.y + r.h / 2) * k }; render(); }
+    return;
+  }
+  if (m === 'measure') {
+    if (Math.hypot(measure.b.x - measure.a.x, measure.b.y - measure.a.y) * view.k < 3) { measure = null; drawOverlay(); updateHint(); }
+    else { drawOverlay(); updateHint(measureText()); }
+    return;
+  }
+  if (m === 'erase') { if (d.set.size) { commit(); flash(`${d.set.size} objekt${d.set.size > 1 ? 'er' : ''} slettet – fortryd med Ctrl+Z`, true); } hover = null; render(); reflect(); return; }
+  if (m === 'marquee') { marquee = null; render(); reflect(); return; }
+  if (m === 'nodeMarquee') {
+    const r = normRect(marquee); marquee = null;
+    if (r.w * view.k < 3 && r.h * view.k < 3 && !e.shiftKey) { sel.clear(); nodeSel.clear(); }
+    render(); reflect(); return;
+  }
+  if (m === 'draw') {
+    const s = d.s; let tiny;
+    if (s.type === 'rect') tiny = s.w < 2 && s.h < 2;
+    else if (s.type === 'ellipse') tiny = s.rx < 1 && s.ry < 1;
+    else if (s.type === 'line') tiny = Math.hypot(s.x2 - s.x1, s.y2 - s.y1) < 2;
+    else tiny = s.subs[0].nodes.length < 3 || Math.hypot(s.subs[0].nodes[0].x - d.p0.x, s.subs[0].nodes[0].y - d.p0.y) < 2;
+    if (tiny) shapes = shapes.filter(x => x !== s);
+    else { sel = new Set([s.id]); commit(); }
+    render(); reflect(); return;
+  }
+  if (m === 'pencil') {
+    const s = d.s, raw = d.raw;
+    if (raw.length < 2) shapes = shapes.filter(x => x !== s);
+    else {
+      const closed = raw.length > 5 && Math.hypot(raw[0][0] - raw[raw.length - 1][0], raw[0][1] - raw[raw.length - 1][1]) < 10 / view.k;
+      let pts = simplify(raw, 2 / view.k);
+      if (closed && pts.length > 2) pts = pts.slice(0, -1);
+      s.subs = [{ closed: closed && pts.length > 2, nodes: smoothNodes(pts, closed && pts.length > 2) }];
+      sel = new Set([s.id]); commit();
+    }
+    render(); reflect(); return;
+  }
+  if (m === 'penHandle') { if (d.closing) finishPen(); else render(); }
+}
+window.addEventListener('pointerup', endDrag);
+window.addEventListener('pointercancel', endDrag);
+
+let lastDown = null, hover = null, hoverSnap = null, hoverFade = null;
+function handleDouble(e, p, tgt, id, cls) {
+  if (tool === 'pen' && penDraft) { finishPen(); return true; }
+  if (tool === 'direct') {
+    const s = byId([...sel][0]);
+    if (cls === 'dnode' && s) { ensurePath(s); toggleSmooth(s, [tgt.dataset.k]); return true; }
+    if (id && !['text', 'image'].includes(byId(id).type)) { addNodeAt(byId(id), p); return true; }
+  }
+  const s = id && byId(id);
+  if (s && s.type === 'text' && (tool === 'select' || tool === 'direct' || tool === 'text')) { e.preventDefault(); startText(s); return true; }
+  return false;
+}
+
+/* ================= ankerpunkter ================= */
+function neighbors(sb, ni) {
+  const n = sb.nodes, L = n.length;
+  return [n[ni - 1] || (sb.closed ? n[L - 1] : null), n[ni + 1] || (sb.closed ? n[0] : null)];
+}
+function makeSmooth(sb, ni) {
+  const n = sb.nodes[ni], [a, b] = neighbors(sb, ni);
+  let tx, ty;
+  if (a && b) { tx = (b.x - a.x) / 4; ty = (b.y - a.y) / 4; }
+  else if (b) { tx = (b.x - n.x) / 3; ty = (b.y - n.y) / 3; }
+  else if (a) { tx = (n.x - a.x) / 3; ty = (n.y - a.y) / 3; }
+  else return;
+  n.i = [n.x - tx, n.y - ty]; n.o = [n.x + tx, n.y + ty];
+}
+function toggleSmooth(s, keys, force) {
+  for (const k of keys) {
+    const [si, ni] = k.split(':').map(Number), sb = s.subs[si], n = sb && sb.nodes[ni]; if (!n) continue;
+    const smooth = force != null ? force : !(n.i || n.o);
+    if (smooth) makeSmooth(sb, ni); else { delete n.i; delete n.o; }
+  }
+  commit(); render();
+}
+function deleteNodes() {
+  const s = byId([...sel][0]); if (!s || !nodeSel.size) return;
+  ensurePath(s);
+  s.subs.forEach((sb, si) => { sb.nodes = sb.nodes.filter((n, ni) => !nodeSel.has(si + ':' + ni)); });
+  s.subs = s.subs.filter(sb => sb.nodes.length >= 2);
+  if (!s.subs.length) { shapes = shapes.filter(x => x !== s); sel.clear(); }
+  nodeSel.clear(); commit(); render(); reflect();
+}
+function nearestOnPath(subs, p) {
+  let best = null;
+  subs.forEach((sb, si) => {
+    const n = sb.nodes, L = n.length, segs = sb.closed ? L : L - 1;
+    for (let j = 0; j < segs; j++) {
+      const a = n[j], b = n[(j + 1) % L];
+      const P0 = [a.x, a.y], P1 = a.o || P0, P3 = [b.x, b.y], P2 = b.i || P3;
+      for (let t = 0; t <= 1.0001; t += 0.005) {
+        const pt = bez(P0, P1, P2, P3, t), d = Math.hypot(pt[0] - p.x, pt[1] - p.y);
+        if (!best || d < best.d) best = { d, si, j, t: Math.min(1, t), x: pt[0], y: pt[1] };
+      }
+    }
+  });
+  return best;
+}
+function insertNodeAt(s, best) {
+  const sb = s.subs[best.si], n = sb.nodes, a = n[best.j], b = n[(best.j + 1) % n.length], t = best.t;
+  const P0 = [a.x, a.y], P1 = a.o || P0, P3 = [b.x, b.y], P2 = b.i || P3;
+  const L = (u, v) => [u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t];
+  const q0 = L(P0, P1), q1 = L(P1, P2), q2 = L(P2, P3), r0 = L(q0, q1), r1 = L(q1, q2), m = L(r0, r1);
+  const nn = { x: m[0], y: m[1] };
+  if (a.o || b.i) { a.o = q0; b.i = q2; nn.i = r0; nn.o = r1; }
+  n.splice(best.j + 1, 0, nn);
+  return best.j + 1;
+}
+function addNodeAt(s, p) {
+  ensurePath(s);
+  const best = nearestOnPath(s.subs, p);
+  if (!best || best.d > 12 / view.k) { commit(); render(); return; }
+  nodeSel = new Set([best.si + ':' + insertNodeAt(s, best)]);
+  commit(); render();
+}
+/* ---- saks ---- */
+function cutTarget(p, id) {
+  const s = id && byId(id);
+  if (!s || s.type === 'text' || s.type === 'image') return null;
+  const best = nearestOnPath(shapeToSubs(s), p);
+  return best && best.d <= 12 / view.k ? { s, best } : null;
+}
+function scissorsCut(p, id) {
+  const ct = cutTarget(p, id);
+  if (!ct) return flash('Klik præcist på kanten af en figur for at klippe');
+  const s = ct.s; ensurePath(s);
+  const best = ct.best, sb = s.subs[best.si], n0 = sb.nodes;
+  const a = n0[best.j], b = n0[(best.j + 1) % n0.length], tol = 5 / view.k;
+  let ni;
+  if (Math.hypot(best.x - a.x, best.y - a.y) < tol) ni = best.j;
+  else if (Math.hypot(best.x - b.x, best.y - b.y) < tol) ni = (best.j + 1) % n0.length;
+  else ni = insertNodeAt(s, best);
+  const n = sb.nodes, cut = n[ni];
+  const head = clone(cut), tail = clone(cut);
+  delete head.i; delete tail.o;
+  if (sb.closed) {
+    s.subs[best.si] = { closed: false, nodes: [head, ...clone(n.slice(ni + 1)), ...clone(n.slice(0, ni)), tail] };
+    flash('Klippet – figuren er nu en åben sti', true);
+  } else {
+    if (ni === 0 || ni === n.length - 1) { commit(); render(); return flash('Det er allerede et endepunkt'); }
+    const part1 = { closed: false, nodes: [...clone(n.slice(0, ni)), tail] };
+    const part2 = { closed: false, nodes: [head, ...clone(n.slice(ni + 1))] };
+    s.subs[best.si] = part1;
+    const ns = clone(s); ns.id = uid(); ns.subs = [part2];
+    shapes.splice(shapes.indexOf(s) + 1, 0, ns);
+    sel = new Set([ns.id]);
+    flash('Klippet i to stier', true);
+  }
+  commit(); render(); reflect();
+}
+/* ---- slette-værktøj ---- */
+function eraseAt(clientX, clientY, set) {
+  const el = document.elementFromPoint(clientX, clientY);
+  const id = el && el.dataset && el.dataset.id;
+  if (!id || !byId(id) || set.has(id)) return;
+  set.add(id); sel.delete(id);
+  shapes = shapes.filter(x => x.id !== id);
+  render();
+}
+function bez(p0, p1, p2, p3, t) {
+  const u = 1 - t;
+  return [u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]];
+}
+
+/* ================= stifinder (paper.js) ================= */
+let paperReady = false;
+function initPaper() { if (paperReady) return true; if (!window.paper) return false; paper.setup(document.createElement('canvas')); paperReady = true; return true; }
+function subsToPaper(subs) {
+  const paths = subs.map(sb => new paper.Path({
+    segments: sb.nodes.map(n => new paper.Segment(new paper.Point(n.x, n.y),
+      n.i ? new paper.Point(n.i[0] - n.x, n.i[1] - n.y) : new paper.Point(0, 0),
+      n.o ? new paper.Point(n.o[0] - n.x, n.o[1] - n.y) : new paper.Point(0, 0))),
+    closed: sb.closed, insert: false }));
+  return paths.length === 1 ? paths[0] : new paper.CompoundPath({ children: paths, insert: false });
+}
+function paperToSubs(item) {
+  const paths = item.className === 'CompoundPath' ? item.children : [item];
+  return paths.filter(p => p.segments && p.segments.length > 1).map(p => ({
+    closed: p.closed,
+    nodes: p.segments.map(sg => {
+      const x = sg.point.x, y = sg.point.y, n = { x, y };
+      if (!sg.handleIn.isZero()) n.i = [x + sg.handleIn.x, y + sg.handleIn.y];
+      if (!sg.handleOut.isZero()) n.o = [x + sg.handleOut.x, y + sg.handleOut.y];
+      return n;
+    })
+  }));
+}
+function boolOp(op) {
+  if (!initPaper()) return flash('Stifinder kræver at paper.js kan indlæses (internetforbindelse)');
+  const list = shapes.filter(s => sel.has(s.id) && s.type !== 'text' && s.type !== 'image');
+  if (list.length < 2) return flash('Vælg mindst to figurer (ikke tekst)');
+  try {
+    const items = list.map(s => subsToPaper(expandSubs(shapeToSubs(s))));
+    let res;
+    if (op === 'unite') res = items.reduce((a, b) => a.unite(b, { insert: false }));
+    if (op === 'intersect') res = items.reduce((a, b) => a.intersect(b, { insert: false }));
+    if (op === 'exclude') res = items.reduce((a, b) => a.exclude(b, { insert: false }));
+    if (op === 'subtract') { const rest = items.slice(1).reduce((a, b) => a.unite(b, { insert: false })); res = items[0].subtract(rest, { insert: false }); }
+    const subs = paperToSubs(res);
+    paper.project.clear();
+    const base = list[0], idx = shapes.indexOf(base);
+    const before = shapes.slice(0, idx).filter(s => !list.includes(s)).length;
+    shapes = shapes.filter(s => !list.includes(s));
+    if (!subs.length) { sel.clear(); commit(); render(); reflect(); return flash('Resultatet blev tomt'); }
+    const ns = { id: uid(), type: 'path', layer: base.layer, fill: clone(base.fill === undefined ? null : base.fill), stroke: base.stroke, sw: base.sw, op: base.op, dash: base.dash, cap: base.cap, join: base.join, subs, fillRule: 'evenodd' };
+    if (base.type === 'line') ns.fill = null;
+    shapes.splice(before, 0, ns);
+    sel = new Set([ns.id]); commit(); render(); reflect();
+  } catch (err) { flash('Stifinder-handlingen mislykkedes'); console.error(err); }
+}
+function toPath() {
+  let n = 0;
+  for (const id of sel) { const s = byId(id); if (!['path', 'text', 'image'].includes(s.type)) { convertInPlace(s); n++; } }
+  if (n) { commit(); render(); reflect(); } else flash('Intet at konvertere');
+}
+
+/* ================= tekst ================= */
+const ti = $('textInput');
+const TA = { start: 'left', middle: 'center', end: 'right' };
+function sizeTi() {
+  const s = editingText; if (!s) return;
+  const fsz = s.size * view.k, lines = ti.value.split('\n'), w = Math.max(80, (Math.max(...lines.map(l => l.length)) + 2) * fsz * 0.6);
+  let ax = s.x, ay = s.y;
+  if (s.path) { const n = s.path[0].nodes[0]; ax = n.x; ay = n.y; }
+  const al = s.path ? 'start' : (s.align || 'start');
+  Object.assign(ti.style, { left: (ax * view.k + view.x - (al === 'middle' ? w / 2 : al === 'end' ? w : 0)) + 'px', top: ((ay - s.size) * view.k + view.y) + 'px',
+    width: w + 'px', height: (lines.length * fsz * 1.2 + 4) + 'px', textAlign: TA[al] });
+}
+function startText(s, p) {
+  commitText();
+  if (!s) {
+    s = { id: uid(), type: 'text', layer: activeLayer, x: p.x, y: p.y + style.size * 0.35, text: '', size: style.size, font: style.font, bold: style.bold, italic: style.italic, align: style.align, ...newPaint(), isNew: true };
+    if (!s.fill || typeof s.fill !== 'string') s.fill = style.fillType === 'none' ? '#1b1f2a' : style.fill;
+    s.stroke = null; delete s.arrS; delete s.arrE;
+    shapes.push(s);
+  }
+  editingText = s; sel = new Set([s.id]);
+  render();
+  Object.assign(ti.style, { display: 'block', fontSize: (s.size * view.k) + 'px', fontFamily: FONTS[s.font || 'sans'], fontWeight: s.bold ? 700 : 400, fontStyle: s.italic ? 'italic' : 'normal', color: typeof s.fill === 'string' ? s.fill : '#111' });
+  ti.value = s.text; sizeTi(); ti.focus(); ti.select();
+}
+function commitText() {
+  if (!editingText) return;
+  const s = editingText; editingText = null;
+  s.text = ti.value.replace(/\s+$/, ''); ti.style.display = 'none'; ti.blur();
+  const wasNew = s.isNew; delete s.isNew;
+  if (!s.text.trim()) { shapes = shapes.filter(x => x !== s); sel.delete(s.id); }
+  else if (wasNew) sel = new Set([s.id]);
+  render(); commit(); reflect();
+}
+ti.addEventListener('input', sizeTi);
+ti.addEventListener('keydown', e => {
+  e.stopPropagation();
+  if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); commitText(); }
+});
+ti.addEventListener('blur', () => setTimeout(commitText, 0));
+
+/* ================= handlinger ================= */
+function del() {
+  if (tool === 'direct' && nodeSel.size) return deleteNodes();
+  if (!sel.size) return;
+  shapes = shapes.filter(s => !sel.has(s.id)); sel.clear(); nodeSel.clear(); commit(); render(); reflect();
+}
+function cloneSet(list, off) {
+  const gmap = {};
+  return list.map(s => { const c = clone(s); c.id = uid(); if (c.g) c.g = gmap[c.g] || (gmap[c.g] = uid('g')); moveShape(c, off, off); return c; });
+}
+function duplicate() {
+  if (!sel.size) return;
+  const copies = cloneSet(shapes.filter(s => sel.has(s.id)), 20);
+  shapes.push(...copies); sel = new Set(copies.map(c => c.id)); commit(); render(); reflect();
+}
+function copySel() { if (sel.size) clipboard = shapes.filter(s => sel.has(s.id)).map(clone); }
+function paste() {
+  if (!clipboard) return;
+  const copies = cloneSet(clipboard, 20); clipboard = copies.map(clone);
+  copies.forEach(c => { if (!layerOf(c.layer)) c.layer = activeLayer; });
+  shapes.push(...copies); sel = new Set(copies.map(c => c.id)); commit(); render(); reflect();
+}
+function arrange(dir) {
+  if (!sel.size) return;
+  const inSel = s => sel.has(s.id);
+  if (dir === 'front') shapes = shapes.filter(s => !inSel(s)).concat(shapes.filter(inSel));
+  else if (dir === 'back') shapes = shapes.filter(inSel).concat(shapes.filter(s => !inSel(s)));
+  else if (dir === 'up') { for (let i = shapes.length - 2; i >= 0; i--) if (inSel(shapes[i]) && !inSel(shapes[i + 1])) [shapes[i], shapes[i + 1]] = [shapes[i + 1], shapes[i]]; }
+  else if (dir === 'down') { for (let i = 1; i < shapes.length; i++) if (inSel(shapes[i]) && !inSel(shapes[i - 1])) [shapes[i], shapes[i - 1]] = [shapes[i - 1], shapes[i]]; }
+  commit(); render();
+}
+function flip(axis) {
+  const b = selBox(); if (!b) return;
+  const nb = axis === 'h' ? { x: b.x + b.w, y: b.y, w: -b.w, h: b.h } : { x: b.x, y: b.y + b.h, w: b.w, h: -b.h };
+  for (const id of sel) { const s = byId(id); if (s.type !== 'text' && s.type !== 'image') scaleShape(s, b, nb); }
+  commit(); render();
+}
+function rotateSel(deg) {
+  const b = selBox(); if (!b || !deg) return;
+  for (const id of sel) rotateShape(byId(id), b.x + b.w / 2, b.y + b.h / 2, deg);
+  commit(); render(); reflect();
+}
+function nudge(dx, dy) {
+  if (!sel.size) return;
+  for (const id of sel) moveShape(byId(id), dx, dy);
+  render(); updateTransformFields(); clearTimeout(nudge.t); nudge.t = setTimeout(commit, 300);
+}
+function group() {
+  if (sel.size < 2) return flash('Vælg mindst to objekter');
+  const g = uid('g'); for (const id of sel) byId(id).g = g;
+  commit(); render(); flash('Grupperet', true);
+}
+function ungroup() {
+  let n = 0; for (const id of sel) { const s = byId(id); if (s.g) { delete s.g; n++; } }
+  if (n) { commit(); flash('Gruppe opdelt', true); }
+}
+function transformUnits() {
+  const map = new Map();
+  for (const id of sel) { const s = byId(id); const key = s.g || id; if (!map.has(key)) map.set(key, []); map.get(key).push(id); }
+  return [...map.values()].map(ids => ({ ids, box: ids.map(boxOf).filter(Boolean).reduce(union) }));
+}
+function align(how) {
+  const us = transformUnits();
+  const toBoard = us.length === 1 && docSet.board.on;
+  if (us.length < 2 && !toBoard) return flash(us.length ? 'Vælg mindst to objekter – eller slå et tegneområde til for at justere efter det' : 'Vælg noget først');
+  const sb = toBoard ? docSet.board : selBox();
+  for (const u of us) {
+    const b = u.box; let dx = 0, dy = 0;
+    if (how === 'l') dx = sb.x - b.x; if (how === 'c') dx = sb.x + sb.w / 2 - (b.x + b.w / 2); if (how === 'r') dx = sb.x + sb.w - (b.x + b.w);
+    if (how === 't') dy = sb.y - b.y; if (how === 'm') dy = sb.y + sb.h / 2 - (b.y + b.h / 2); if (how === 'b') dy = sb.y + sb.h - (b.y + b.h);
+    u.ids.forEach(id => moveShape(byId(id), dx, dy));
+  }
+  commit(); render(); reflect();
+}
+function distribute(axis) {
+  const us = transformUnits(); if (us.length < 3) return flash('Vælg mindst tre objekter eller grupper');
+  const P = axis === 'h' ? 'x' : 'y', S = axis === 'h' ? 'w' : 'h';
+  us.sort((a, b) => a.box[P] - b.box[P]);
+  const start = us[0].box[P], end = Math.max(...us.map(u => u.box[P] + u.box[S]));
+  const gap = (end - start - us.reduce((t, u) => t + u.box[S], 0)) / (us.length - 1);
+  let cur = start;
+  for (const u of us) { const d = cur - u.box[P]; u.ids.forEach(id => axis === 'h' ? moveShape(byId(id), d, 0) : moveShape(byId(id), 0, d)); cur += u.box[S] + gap; }
+  commit(); render(); reflect();
+}
+function setBox(key, val) {
+  const b = selBox(); if (!b || isNaN(val)) return;
+  const nb = { ...b };
+  if (key === 'x') nb.x = val; if (key === 'y') nb.y = val;
+  if (key === 'w') { nb.w = Math.max(1, val); if ($('tLock').checked && b.w) nb.h = b.h * nb.w / b.w; }
+  if (key === 'h') { nb.h = Math.max(1, val); if ($('tLock').checked && b.h) nb.w = b.w * nb.h / b.h; }
+  for (const id of sel) { const s = byId(id); if (key === 'x' || key === 'y') moveShape(s, nb.x - b.x, nb.y - b.y); else scaleShape(s, b, nb); }
+  commit(); render(); reflect();
+}
+
+/* ================= farveprøver ================= */
+function renderSwatches() {
+  const box = $('swatches'); if (!box) return; box.textContent = '';
+  const s0 = byId([...sel][0]);
+  const curF = s0 && typeof s0.fill === 'string' ? s0.fill.toLowerCase() : null, curS = s0 && s0.stroke ? s0.stroke.toLowerCase() : null;
+  docSet.swatches.forEach((c, i) => {
+    const d = document.createElement('div'); d.className = 'sw' + (c.toLowerCase() === curF ? ' cur' : '') + (c.toLowerCase() === curS ? ' curS' : '');
+    d.style.background = c; d.title = c + ' – klik: fyld · Shift: streg · dobbeltklik: omfarv overalt · Alt: fjern';
+    d.onclick = e => {
+      if (e.altKey) { docSet.swatches.splice(i, 1); commit(); renderSwatches(); return; }
+      if (e.shiftKey) { $('strokeC').value = c; $('strokeNone').checked = false; applyStyle('stroke', true); }
+      else { if ($('fillType').value === 'none' || $('fillType').value !== 'solid') $('fillType').value = 'solid'; $('fillC').value = c; applyStyle('fill', true); }
+      renderSwatches();
+    };
+    d.ondblclick = () => { const ed = $('swEdit'); ed.value = toHex(c); ed.dataset.old = c; ed.click(); };
+    box.appendChild(d);
+  });
+}
+function recolor(oldC, newC) {
+  const o = oldC.toLowerCase(); let n = 0;
+  const sw = v => (typeof v === 'string' && v.toLowerCase() === o) ? (n++, newC) : v;
+  for (const s of shapes) {
+    s.fill = sw(s.fill); s.stroke = sw(s.stroke);
+    if (s.fill && typeof s.fill === 'object') s.fill.stops = s.fill.stops.map(([of, c]) => [of, sw(c)]);
+  }
+  docSet.swatches = docSet.swatches.map(c => c.toLowerCase() === o ? newC : c);
+  commit(); render(); reflect(); renderSwatches();
+  flash(n ? `Omfarvet ${n} sted${n > 1 ? 'er' : ''} i tegningen` : 'Farveprøven er ændret (farven blev ikke brugt i tegningen)', true);
+}
+$('swEdit').addEventListener('change', () => { const ed = $('swEdit'); if (ed.dataset.old) recolor(ed.dataset.old, ed.value); });
+$('bSwAdd').onclick = () => {
+  const c = $('fillType').value === 'none' ? $('strokeC').value : $('fillC').value;
+  if (docSet.swatches.some(x => x.toLowerCase() === c.toLowerCase())) return flash('Farven findes allerede');
+  docSet.swatches.push(c); commit(); renderSwatches();
+};
+$('bSwDoc').onclick = () => {
+  const have = new Set(docSet.swatches.map(c => c.toLowerCase())); let n = 0;
+  const add = c => { if (typeof c !== 'string') return; const h = toHex(c).toLowerCase(); if (!have.has(h) && n < 48) { have.add(h); docSet.swatches.push(h); n++; } };
+  for (const s of shapes) { add(s.fill); add(s.stroke); if (s.fill && typeof s.fill === 'object') s.fill.stops.forEach(st => add(st[1])); }
+  if (n) { commit(); renderSwatches(); flash(`${n} farve${n > 1 ? 'r' : ''} tilføjet`, true); } else flash('Ingen nye farver i tegningen');
+};
+
+/* ================= raster-motor (konturer & forskydning) ================= */
+const fontStr = (s, size) => `${s.italic ? 'italic ' : ''}${s.bold ? 700 : 400} ${size}px ${FONTS[s.font || 'sans']}`;
+function edt1d(f, n, d, v, z) {
+  let k = 0; v[0] = 0; z[0] = -Infinity; z[1] = Infinity;
+  for (let q = 1; q < n; q++) {
+    let sx = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+    while (sx <= z[k]) { k--; sx = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); }
+    k++; v[k] = q; z[k] = sx; z[k + 1] = Infinity;
+  }
+  k = 0;
+  for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; d[q] = (q - v[k]) * (q - v[k]) + f[v[k]]; }
+}
+function edt(src, W, H) {
+  const g = new Float64Array(W * H), M = Math.max(W, H);
+  for (let i = 0; i < W * H; i++) g[i] = src[i] ? 0 : 1e20;
+  const f = new Float64Array(M), d = new Float64Array(M), v = new Int32Array(M), z = new Float64Array(M + 1);
+  for (let x = 0; x < W; x++) { for (let y = 0; y < H; y++) f[y] = g[y * W + x]; edt1d(f, H, d, v, z); for (let y = 0; y < H; y++) g[y * W + x] = d[y]; }
+  for (let y = 0; y < H; y++) { for (let x = 0; x < W; x++) f[x] = g[y * W + x]; edt1d(f, W, d, v, z); for (let x = 0; x < W; x++) g[y * W + x] = d[x]; }
+  return g;
+}
+async function rasterizeShapes(list, pad, incStroke, maxPx) {
+  let b = null;
+  for (const s of list) { const bb = boxOf(s.id); if (bb) b = b ? union(b, bb) : bb; }
+  if (!b) return null;
+  const extra = pad + (incStroke ? Math.max(0, ...list.map(s => s.stroke ? s.sw : 0)) : 0) + Math.max(0, ...list.filter(isOpen).map(s => s.sw || 1));
+  const bx = b.x - extra, by = b.y - extra, bw = b.w + 2 * extra, bh = b.h + 2 * extra;
+  const scale = Math.min(12, maxPx / Math.max(bw, bh, 1));
+  const W = Math.max(4, Math.ceil(bw * scale) + 4), H = Math.max(4, Math.ceil(bh * scale) + 4);
+  const x0 = bx - 2 / scale, y0 = by - 2 / scale;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d', { willReadFrequently: true });
+  c.setTransform(scale, 0, 0, scale, -x0 * scale, -y0 * scale);
+  c.fillStyle = c.strokeStyle = '#000';
+  for (const s of list) {
+    c.save();
+    if (s.clip) c.clip(new Path2D(subsToD(s.clip)), s.clipRule === 'evenodd' ? 'evenodd' : 'nonzero');
+    if (s.type === 'text' && s.path) {
+      const q = await svgShapeImage(s, Math.min(scale, 8), incStroke);
+      if (q) c.drawImage(q.img, q.x, q.y, q.w, q.h);
+    } else if (s.type === 'text') {
+      c.translate(s.x, s.y); if (s.rot) c.rotate(s.rot * Math.PI / 180);
+      c.font = fontStr(s, s.size); c.textAlign = TA[s.align || 'start'];
+      s.text.split('\n').forEach((ln, i) => {
+        c.fillText(ln, 0, i * s.size * 1.2);
+        if (incStroke && s.stroke) { c.lineWidth = s.sw; c.lineJoin = 'round'; c.strokeText(ln, 0, i * s.size * 1.2); }
+      });
+    } else if (s.type === 'image') {
+      const img = await loadImg(imageStore[s.imgId]);
+      c.translate(s.x + s.w / 2, s.y + s.h / 2); if (s.rot) c.rotate(s.rot * Math.PI / 180);
+      c.drawImage(img, -s.w / 2, -s.h / 2, s.w, s.h);
+    } else {
+      const p2 = new Path2D(subsToD(shapeToSubs(s))), open = isOpen(s);
+      if (!open || s.fill) c.fill(p2, s.fillRule === 'evenodd' ? 'evenodd' : 'nonzero');
+      if (open || (incStroke && s.stroke)) { c.lineWidth = Math.max(s.sw || 1, 1 / scale); c.lineCap = s.cap || 'round'; c.lineJoin = s.join || 'round'; c.stroke(p2); }
+    }
+    c.restore();
+  }
+  const d = c.getImageData(0, 0, W, H).data, mask = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) mask[i] = d[i * 4 + 3] > 127 ? 1 : 0;
+  return { mask, W, H, x0, y0, scale };
+}
+function maskToSubs(mask, W, H, map, eps, cornerCos, minArea) {
+  const subs = [];
+  for (const lp of traceMask(mask, W, H)) {
+    if (Math.abs(polyArea(lp)) < minArea) continue;
+    const ns = fitLoop(lp, eps, cornerCos); if (ns.length < 3) continue;
+    const sb = { closed: true, nodes: ns };
+    mapPathPts({ subs: [sb] }, map);
+    subs.push(sb);
+  }
+  return subs;
+}
+
+/* ---- tekst → konturer ---- */
+async function svgShapeImage(s, scale, incStroke) {
+  const e0 = layerG.querySelector(`[data-id="${s.id}"]:not(.hit)`); if (!e0) return null;
+  const b = rawBox(s, e0), pad = (s.size || 10) * 0.5 + (s.sw || 0), x = b.x - pad, y = b.y - pad, w = b.w + 2 * pad, h = b.h + 2 * pad;
+  scale = Math.min(scale, 4000 / Math.max(w, h, 1));
+  const q = clone(s); delete q.clip; q.op = 1; q.fill = '#000000'; q.stroke = incStroke && s.stroke ? '#000000' : null;
+  const root = mk('svg', { xmlns: NS, viewBox: `${x} ${y} ${w} ${h}`, width: Math.ceil(w * scale), height: Math.ceil(h * scale) }), defs = mk('defs', {}, root);
+  root.appendChild(shapeEl(q, defs));
+  const img = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(root)));
+  return { img, x, y, w, h, scale };
+}
+async function outlinePathText(s) {
+  const q = await svgShapeImage(s, 12, false); if (!q) return [];
+  const W = q.img.width, H = q.img.height, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(q.img, 0, 0, W, H);
+  const d = c.getImageData(0, 0, W, H).data, mask = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) mask[i] = d[i * 4 + 3] > 127 ? 1 : 0;
+  return maskToSubs(mask, W, H, (x, y) => [q.x + x * q.w / W, q.y + y * q.h / H], 0.55, 0.45, 3);
+}
+function outlineText(s) {
+  const meas = document.createElement('canvas').getContext('2d'), lines = s.text.split('\n'), lh = s.size * 1.2, al = TA[s.align || 'start'];
+  meas.font = fontStr(s, s.size); meas.textAlign = al;
+  const ms = lines.map(l => meas.measureText(l));
+  const asc = ms[0].actualBoundingBoxAscent || s.size, desc = ms[ms.length - 1].actualBoundingBoxDescent || s.size * 0.3;
+  const left = Math.max(0, ...ms.map(m => m.actualBoundingBoxLeft || 0)), right = Math.max(1, ...ms.map(m => m.actualBoundingBoxRight || 0));
+  const th = asc + desc + (lines.length - 1) * lh;
+  const sc = Math.min(400 / s.size, 7000 / Math.max(1, left + right), 7000 / Math.max(1, th));
+  const pad = 6, W = Math.ceil((left + right) * sc) + 2 * pad, H = Math.ceil(th * sc) + 2 * pad;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d', { willReadFrequently: true });
+  c.font = fontStr(s, s.size * sc); c.fillStyle = '#000'; c.textAlign = al;
+  const ox = pad + left * sc, oy = pad + asc * sc;
+  lines.forEach((ln, i) => c.fillText(ln, ox, oy + i * lh * sc));
+  const d = c.getImageData(0, 0, W, H).data, mask = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) mask[i] = d[i * 4 + 3] > 127 ? 1 : 0;
+  const r = (s.rot || 0) * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r);
+  return maskToSubs(mask, W, H, (x, y) => {
+    const lx = (x - ox) / sc, ly = (y - oy) / sc;
+    return [s.x + lx * cs - ly * sn, s.y + lx * sn + ly * cs];
+  }, 0.55, 0.45, 3);
+}
+async function textToOutlines() {
+  const texts = [...sel].map(byId).filter(s => s && s.type === 'text');
+  if (!texts.length) return flash('Vælg en eller flere tekster først');
+  let n = 0;
+  for (const s of texts) {
+    const subs = s.path ? await outlinePathText(s) : outlineText(s); if (!subs.length) continue;
+    const ns = { id: s.id, type: 'path', layer: s.layer, fill: s.fill, stroke: s.stroke, sw: s.sw, op: s.op, dash: s.dash, cap: s.cap, join: s.join || 'round', subs, fillRule: 'evenodd' };
+    if (s.g) ns.g = s.g;
+    if (s.clip) { ns.clip = s.clip; ns.clipRule = s.clipRule; }
+    restoreFrom(s, ns); n++;
+  }
+  commit(); render(); reflect();
+  flash(`${n} tekst${n > 1 ? 'er' : ''} lavet om til konturer – kan nu redigeres med direkte markering (A)`, true);
+}
+
+/* ---- forskyd sti ---- */
+let offsetPreview = null, offsetList = null, offsetTimer = null, offsetRun = 0;
+async function computeOffset(list, dW, merge, incStroke) {
+  const groups = merge ? [list] : list.map(s => [s]), out = [];
+  for (const grp of groups) {
+    const R = await rasterizeShapes(grp, Math.max(0, dW) + 2, incStroke, 1500); if (!R) continue;
+    const N = R.W * R.H, t = (Math.abs(dW) * R.scale) ** 2, res = new Uint8Array(N);
+    if (dW >= 0) { const g = edt(R.mask, R.W, R.H); for (let i = 0; i < N; i++) res[i] = g[i] <= t ? 1 : 0; }
+    else {
+      const inv = new Uint8Array(N); for (let i = 0; i < N; i++) inv[i] = R.mask[i] ? 0 : 1;
+      const g = edt(inv, R.W, R.H); for (let i = 0; i < N; i++) res[i] = R.mask[i] && g[i] > t ? 1 : 0;
+    }
+    const subs = maskToSubs(res, R.W, R.H, (x, y) => [R.x0 + x / R.scale, R.y0 + y / R.scale], 0.7, 0.35, 6);
+    if (subs.length) out.push({ src: grp, subs });
+  }
+  return out;
+}
+function offsetParams() { return { d: (parseFloat($('offD').value) || 0) * UF(), merge: $('offMerge').checked, inc: $('offStroke').checked }; }
+function scheduleOffset() {
+  clearTimeout(offsetTimer);
+  offsetTimer = setTimeout(async () => {
+    const run = ++offsetRun, p = offsetParams();
+    $('offStat').textContent = 'Beregner…';
+    const r = await computeOffset(offsetList, p.d, p.merge, p.inc);
+    if (run !== offsetRun) return;
+    offsetPreview = r; drawOverlay();
+    $('offStat').textContent = r.length ? `${r.reduce((t, x) => t + x.subs.length, 0)} kontur(er)` : 'Intet resultat';
+  }, 120);
+}
+function openOffset() {
+  const list = [...sel].map(byId).filter(Boolean);
+  if (!list.length) return flash('Vælg en eller flere figurer først');
+  offsetList = list; $('offsetModal').style.display = 'flex';
+  document.querySelectorAll('.uLbl').forEach(e => e.textContent = docSet.unit);
+  $('offD').focus(); $('offD').select();
+  scheduleOffset();
+}
+['offD', 'offMerge', 'offStroke'].forEach(id => $(id).addEventListener('input', scheduleOffset));
+$('offD').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('offOk').click(); if (e.key === 'Escape') $('offCancel').click(); });
+$('offCancel').onclick = () => { $('offsetModal').style.display = 'none'; offsetPreview = null; offsetRun++; drawOverlay(); };
+$('offOk').onclick = async () => {
+  const p = offsetParams(), look = $('offLook').value, place = $('offPlace').value;
+  const r = offsetPreview || await computeOffset(offsetList, p.d, p.merge, p.inc);
+  $('offsetModal').style.display = 'none'; offsetPreview = null; offsetRun++;
+  if (!r.length) { drawOverlay(); return flash('Forskydningen gav intet resultat'); }
+  const added = [];
+  for (const it of r) {
+    const src = it.src[0], idxs = it.src.map(x => shapes.indexOf(x)).filter(i => i >= 0);
+    const ns = { id: uid(), type: 'path', layer: src.layer, subs: it.subs, fillRule: 'evenodd', op: 1, dash: '', cap: 'round', join: 'round', sw: 1, fill: null, stroke: null };
+    if (look === 'cut') Object.assign(ns, { stroke: '#ff00ff', sw: Math.max(0.5, 0.25 * MM) });
+    else if (look === 'fill') ns.fill = fillValue() || '#ffffff';
+    else Object.assign(ns, { fill: clone(src.type === 'line' ? null : (src.fill === undefined ? null : src.fill)), stroke: src.stroke || null, sw: src.sw || 1, op: src.op ?? 1, dash: src.dash || '', cap: src.cap || 'round', join: src.join || 'round' });
+    if (src.type === 'image' && look === 'copy') ns.fill = '#ffffff';
+    const at = place === 'behind' ? Math.min(...idxs) : Math.max(...idxs) + 1;
+    shapes.splice(at, 0, ns); added.push(ns.id);
+  }
+  sel = new Set(added); commit(); render(); reflect();
+  flash(`Forskudt sti oprettet (${fmtU(p.d)})`, true);
+};
+$('bOutline').onclick = textToOutlines;
+$('bOffset').onclick = openOffset;
+
+/* ================= målebånd ================= */
+let measure = null, repPreview = null;
+function measureText() {
+  const dx = measure.b.x - measure.a.x, dy = measure.b.y - measure.a.y;
+  const ang = Math.round(Math.atan2(-dy, dx) * 1800 / Math.PI) / 10;
+  return `Afstand ${fmtU(Math.hypot(dx, dy))}  ·  ΔX ${fmtU(Math.abs(dx))}  ·  ΔY ${fmtU(Math.abs(dy))}  ·  vinkel ${ang}°`;
+}
+function drawMeasure() {
+  const k = view.k, { a, b } = measure, C = '#e5484d';
+  const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy); if (L * k < 1) return;
+  const nx = -dy / L * 6 / k, ny = dx / L * 6 / k, g = mk('g', { 'pointer-events': 'none' }, overlay);
+  mk('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: C, 'stroke-width': 1.5 / k }, g);
+  for (const q of [a, b]) mk('line', { x1: q.x - nx, y1: q.y - ny, x2: q.x + nx, y2: q.y + ny, stroke: C, 'stroke-width': 1.5 / k }, g);
+  const t = mk('text', { x: (a.x + b.x) / 2 + nx * 1.8, y: (a.y + b.y) / 2 + ny * 1.8 + 4 / k, 'font-size': 12 / k, 'font-family': 'system-ui, sans-serif', 'font-weight': 600, fill: C, 'text-anchor': 'middle', stroke: '#fff', 'stroke-width': 3.5 / k, 'paint-order': 'stroke' }, g);
+  t.textContent = fmtU(L);
+}
+
+/* ================= saml / forenkl / streg til kontur ================= */
+const revNodes = nodes => nodes.slice().reverse().map(n => { const c = { x: n.x, y: n.y }; if (n.o) c.i = n.o; if (n.i) c.o = n.i; if (n.r) c.r = n.r; return c; });
+function mergeNodes(a, b) {
+  a = clone(a); b = clone(b);
+  const t = a[a.length - 1], h = b[0];
+  if (Math.hypot(t.x - h.x, t.y - h.y) < 0.75) { if (h.o) t.o = h.o; else delete t.o; return a.concat(b.slice(1)); }
+  delete t.o; delete h.i; return a.concat(b);
+}
+function joinPaths() {
+  const list = shapes.filter(s => sel.has(s.id) && (s.type === 'line' || (s.type === 'path' && s.subs.length === 1 && !s.subs[0].closed)));
+  if (!list.length) return flash('Vælg en eller flere åbne stier (fx stykker klippet med saksen)');
+  list.forEach(convertInPlace);
+  const cur = list[0], dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+  let nodes = cur.subs[0].nodes, msg;
+  if (list.length === 1) {
+    if (nodes.length < 3) return flash('Stien skal have mindst tre punkter for at kunne lukkes');
+    msg = 'Stien er lukket';
+  } else {
+    const rest = list.slice(1);
+    while (rest.length) {
+      let best = null;
+      rest.forEach((s, i) => {
+        const n = s.subs[0].nodes, A = n[0], Z = n[n.length - 1], H = nodes[0], T = nodes[nodes.length - 1];
+        for (const [d, m] of [[dist(T, A), 'TA'], [dist(T, Z), 'TZ'], [dist(H, Z), 'HZ'], [dist(H, A), 'HA']]) if (!best || d < best.d) best = { d, m, i };
+      });
+      const o = rest.splice(best.i, 1)[0]; let on = o.subs[0].nodes;
+      if (best.m === 'TZ' || best.m === 'HA') on = revNodes(on);
+      nodes = best.m[0] === 'T' ? mergeNodes(nodes, on) : mergeNodes(on, nodes);
+      shapes = shapes.filter(x => x !== o);
+    }
+    msg = `${list.length} stier samlet til én`;
+  }
+  const a = nodes[0], z = nodes[nodes.length - 1];
+  if (nodes.length > 2 && (list.length === 1 || dist(a, z) < 0.75)) {
+    if (dist(a, z) < 0.75) { if (z.i) a.i = z.i; nodes = nodes.slice(0, -1); }
+    cur.subs[0].closed = true;
+  }
+  cur.subs[0].nodes = nodes;
+  sel = new Set([cur.id]); nodeSel.clear(); commit(); render(); reflect(); flash(msg, true);
+}
+function nodesFromPoly(pts, closed) {
+  const N = pts.length;
+  const info = pts.map((p, i) => {
+    const a = pts[i - 1] || (closed ? pts[N - 1] : null), b = pts[i + 1] || (closed ? pts[0] : null);
+    if (!a || !b) return { corner: true };
+    const v1 = [p[0] - a[0], p[1] - a[1]], v2 = [b[0] - p[0], b[1] - p[1]], l1 = Math.hypot(...v1), l2 = Math.hypot(...v2);
+    const cos = l1 && l2 ? (v1[0] * v2[0] + v1[1] * v2[1]) / (l1 * l2) : 1;
+    return { a, b, v1, v2, l1, l2, corner: cos < 0.72 };
+  });
+  return pts.map((p, i) => {
+    const node = { x: p[0], y: p[1] }, q = info[i];
+    if (q.corner) return node;
+    const pc = info[(i - 1 + N) % N].corner, nc = info[(i + 1) % N].corner;
+    const tx = q.b[0] - q.a[0], ty = q.b[1] - q.a[1], tl = Math.hypot(tx, ty) || 1;
+    const sIn = pc && q.l1 > 2.5 * q.l2, sOut = nc && q.l2 > 2.5 * q.l1;
+    node.i = sIn ? [p[0] - q.v1[0] / 3, p[1] - q.v1[1] / 3] : [p[0] - tx / tl * q.l1 / 3, p[1] - ty / tl * q.l1 / 3];
+    node.o = sOut ? [p[0] + q.v2[0] / 3, p[1] + q.v2[1] / 3] : [p[0] + tx / tl * q.l2 / 3, p[1] + ty / tl * q.l2 / 3];
+    return node;
+  });
+}
+function simplifyPaths() {
+  const list = [...sel].map(byId).filter(s => s && s.type === 'path');
+  if (!list.length) return flash('Vælg en eller flere stier (brug evt. "Konvertér til sti" først)');
+  let before = 0, after = 0;
+  for (const s of list) {
+    const b = boxOf(s.id), eps = Math.max(0.25, Math.hypot(b ? b.w : 100, b ? b.h : 100) * 0.003);
+    const old = expandSubs(s.subs), cnt = old.reduce((t, sb) => t + sb.nodes.length, 0);
+    const neu = old.map(sb => {
+      const n = sb.nodes, L = n.length, segs = sb.closed ? L : L - 1, pts = [[n[0].x, n[0].y]];
+      for (let j = 0; j < segs; j++) {
+        const a = n[j], c = n[(j + 1) % L];
+        if (a.o || c.i) { const P0 = [a.x, a.y], P3 = [c.x, c.y]; for (let t = 1; t <= 12; t++) pts.push(bez(P0, a.o || P0, c.i || P3, P3, t / 12)); }
+        else pts.push([c.x, c.y]);
+      }
+      if (sb.closed) pts.pop();
+      const sp = sb.closed ? simplifyClosed(pts, eps) : simplify(pts, eps);
+      return sp.length >= (sb.closed ? 3 : 2) ? { closed: sb.closed, nodes: nodesFromPoly(sp, sb.closed) } : sb;
+    });
+    const nc = neu.reduce((t, sb) => t + sb.nodes.length, 0);
+    before += cnt;
+    if (nc < cnt) { s.subs = neu; after += nc; } else after += cnt;
+  }
+  if (after >= before) return flash('Stien kan ikke forenkles yderligere');
+  nodeSel.clear(); commit(); render(); reflect(); flash(`Forenklet: ${before} → ${after} ankerpunkter`, true);
+}
+function strokeToOutline() {
+  const list = [...sel].map(byId).filter(s => s && s.stroke && s.sw > 0 && s.type !== 'text' && s.type !== 'image');
+  if (!list.length) return flash('Vælg en eller flere figurer med streg');
+  const added = [];
+  for (const s of list) {
+    const b = boxOf(s.id); if (!b) continue;
+    const pad = s.sw * (s.join === 'miter' ? 4 : 1) + 2, bw = b.w + 2 * pad, bh = b.h + 2 * pad;
+    const scale = Math.min(16, 2400 / Math.max(bw, bh, 1)), W = Math.ceil(bw * scale) + 4, H = Math.ceil(bh * scale) + 4;
+    const x0 = b.x - pad - 2 / scale, y0 = b.y - pad - 2 / scale;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const c = cv.getContext('2d', { willReadFrequently: true });
+    c.setTransform(scale, 0, 0, scale, -x0 * scale, -y0 * scale);
+    c.lineWidth = s.sw; c.lineCap = s.dash === 'dot' ? 'round' : (s.cap || 'round'); c.lineJoin = s.join || 'round'; c.miterLimit = 4;
+    const u = Math.max(s.sw, .5); if (s.dash === 'dash') c.setLineDash([u * 3, u * 2]); if (s.dash === 'dot') c.setLineDash([0, u * 2]);
+    c.stroke(new Path2D(subsToD(shapeToSubs(s))));
+    const d = c.getImageData(0, 0, W, H).data, mask = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) mask[i] = d[i * 4 + 3] > 127 ? 1 : 0;
+    const subs = maskToSubs(mask, W, H, (x, y) => [x0 + x / scale, y0 + y / scale], 0.6, 0.35, 4);
+    if (!subs.length) continue;
+    const ns = { id: uid(), type: 'path', layer: s.layer, subs, fill: s.stroke, stroke: null, sw: 1, op: s.op ?? 1, dash: '', cap: 'round', join: 'round', fillRule: 'evenodd' };
+    if (s.g) ns.g = s.g;
+    shapes.splice(shapes.indexOf(s) + 1, 0, ns); added.push(ns.id);
+    if (s.fill && !isOpen(s)) { s.stroke = null; delete s.arrS; delete s.arrE; } else shapes = shapes.filter(x => x !== s);
+  }
+  if (!added.length) return flash('Kunne ikke lave stregen om');
+  sel = new Set(added); commit(); render(); reflect(); flash('Stregen er nu en udfyldt form', true);
+}
+function selectSame() {
+  const s0 = byId([...sel][0]); if (!s0) return;
+  const key = q => JSON.stringify([q.type === 'line' ? null : (q.fill ?? null), q.stroke ?? null]), k0 = key(s0);
+  sel = new Set(shapes.filter(q => { const L = layerOf(q.layer); return L.visible && !L.locked && key(q) === k0; }).map(q => q.id));
+  render(); reflect(); flash(`${sel.size} objekter med samme fyld og streg markeret`, true);
+}
+$('bJoin').onclick = joinPaths; $('bSimplify').onclick = simplifyPaths; $('bStrokeOut').onclick = strokeToOutline;
+
+/* ================= beskæringsmaske ================= */
+function makeMask() {
+  const list = shapes.filter(q => sel.has(q.id));
+  if (list.length < 2) return flash('Vælg mindst to objekter – den øverste form bliver maske for resten');
+  const mask = list[list.length - 1];
+  if (mask.type === 'text') return flash('Masken skal være en form – lav teksten om til konturer først');
+  if (mask.type === 'image' || mask.type === 'line') return flash('Den øverste valgte figur skal være en lukket form (læg formen forrest)');
+  const clip = clone(expandSubs(shapeToSubs(mask))), rest = list.slice(0, -1);
+  const g = rest.length > 1 && !rest.every(q => q.g && q.g === rest[0].g) ? uid('g') : null;
+  for (const q of rest) { q.clip = clone(clip); q.clipRule = mask.fillRule === 'evenodd' ? 'evenodd' : 'nonzero'; if (g) q.g = g; }
+  shapes = shapes.filter(q => q !== mask);
+  sel = new Set(rest.map(q => q.id)); nodeSel.clear(); commit(); render(); reflect();
+  flash('Beskæringsmaske lavet – "Frigør maske" giver formen tilbage', true);
+}
+function releaseMask() {
+  const list = shapes.filter(q => sel.has(q.id) && q.clip);
+  if (!list.length) return flash('Det valgte har ingen beskæringsmaske');
+  const seen = new Set(), added = [];
+  for (const q of list) {
+    const key = JSON.stringify(q.clip);
+    if (!seen.has(key)) { seen.add(key); added.push({ id: uid(), type: 'path', layer: q.layer, subs: clone(q.clip), fill: null, stroke: '#1b1f2a', sw: 1, op: 1, dash: '', cap: 'round', join: 'round', fillRule: q.clipRule || 'nonzero' }); }
+    delete q.clip; delete q.clipRule;
+  }
+  shapes.push(...added); added.forEach(q => sel.add(q.id));
+  commit(); render(); reflect(); flash('Masken er frigjort', true);
+}
+$('bMask').onclick = makeMask; $('bUnmask').onclick = releaseMask;
+
+/* ================= tekst på sti ================= */
+$('bTextPath').onclick = () => {
+  const list = [...sel].map(byId).filter(Boolean), t = list.find(q => q.type === 'text'), p = list.find(q => q.type !== 'text' && q.type !== 'image');
+  if (!t || !p || list.length !== 2) return flash('Vælg præcis én tekst og én sti eller figur');
+  t.path = clone(expandSubs(shapeToSubs(p))); delete t.rot;
+  const n = t.path[0].nodes[0]; t.x = n.x; t.y = n.y;
+  shapes = shapes.filter(q => q !== p); sel = new Set([t.id]);
+  commit(); render(); reflect(); flash('Teksten følger nu stien – dobbeltklik for at rette teksten', true);
+};
+$('bTextUnpath').onclick = () => {
+  const ts = [...sel].map(byId).filter(q => q && q.type === 'text' && q.path);
+  if (!ts.length) return flash('Den valgte tekst ligger ikke på en sti');
+  for (const t of ts) {
+    shapes.splice(shapes.indexOf(t), 0, { id: uid(), type: 'path', layer: t.layer, subs: t.path, fill: null, stroke: '#1b1f2a', sw: 1, op: 1, dash: '', cap: 'round', join: 'round', fillRule: 'nonzero' });
+    delete t.path;
+  }
+  commit(); render(); reflect(); flash('Teksten er frigjort fra stien', true);
+};
+
+/* ================= gentag ================= */
+let repList = null;
+function repPlan() {
+  const b = repList.map(q => boxOf(q.id)).filter(Boolean).reduce(union), out = [];
+  const num = (id, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+$(id).value) || lo));
+  if ($('repType').value === 'grid') {
+    const cols = num('repCols', 1, 100), rows = num('repRows', 1, 100);
+    const sx = b.w + (parseFloat($('repGX').value) || 0) * UF(), sy = b.h + (parseFloat($('repGY').value) || 0) * UF();
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) out.push({ dx: c * sx, dy: r * sy, rot: 0 });
+  } else {
+    const n = num('repN', 2, 360), R = Math.max(0, parseFloat($('repR').value) || 0) * UF(), spin = $('repRot').checked;
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2 + R;
+    for (let i = 0; i < n; i++) {
+      const a = i * 2 * Math.PI / n;
+      if (spin) out.push({ dx: 0, dy: 0, rot: i * 360 / n, cx, cy });
+      else out.push({ dx: R * Math.sin(a), dy: R - R * Math.cos(a), rot: 0 });
+    }
+  }
+  return { b, out };
+}
+function repUpdate() {
+  const grid = $('repType').value === 'grid';
+  document.querySelector('.rep-grid').classList.toggle('hide', !grid); document.querySelector('.rep-circ').classList.toggle('hide', grid);
+  const { b, out } = repPlan();
+  const base = [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]];
+  repPreview = out.slice(1, 400).map(t => base.map(([x, y]) => {
+    if (!t.rot) return [x + t.dx, y + t.dy];
+    const r = t.rot * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r);
+    return [t.cx + (x - t.cx) * c - (y - t.cy) * sn, t.cy + (x - t.cx) * sn + (y - t.cy) * c];
+  }));
+  $('repStat').textContent = `${out.length - 1} kopi${out.length === 2 ? '' : 'er'}`;
+  drawOverlay();
+}
+function openRepeat() {
+  const list = shapes.filter(q => sel.has(q.id));
+  if (!list.length) return flash('Vælg det, der skal gentages');
+  repList = list; $('repModal').style.display = 'flex';
+  document.querySelectorAll('.uLbl').forEach(e => e.textContent = docSet.unit);
+  repUpdate();
+}
+['repType', 'repCols', 'repRows', 'repGX', 'repGY', 'repN', 'repR', 'repRot'].forEach(id => { $(id).addEventListener('input', repUpdate); $(id).addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('repOk').click(); if (e.key === 'Escape') $('repCancel').click(); }); });
+$('repCancel').onclick = () => { $('repModal').style.display = 'none'; repPreview = null; drawOverlay(); };
+$('repOk').onclick = () => {
+  const { out } = repPlan();
+  $('repModal').style.display = 'none'; repPreview = null;
+  if ((out.length - 1) * repList.length > 3000) { drawOverlay(); return flash('Det bliver for mange objekter – vælg færre kopier'); }
+  const ids = repList.map(q => q.id);
+  for (const t of out.slice(1)) {
+    const copies = cloneSet(repList, 0);
+    for (const c of copies) { if (t.rot) rotateShape(c, t.cx, t.cy, t.rot); else moveShape(c, t.dx, t.dy); ids.push(c.id); }
+    shapes.push(...copies);
+  }
+  sel = new Set(ids); commit(); render(); reflect(); flash(`${out.length - 1} kopier oprettet`, true);
+};
+$('bRepeat').onclick = openRepeat;
+
+/* ================= dokument ================= */
+function syncDocUI() {
+  if (!docSet.swatches) docSet.swatches = DEFAULT_SWATCHES.slice();
+  renderSwatches();
+  const B = docSet.board;
+  $('unit').value = docSet.unit;
+  $('boardPreset').value = B.on ? (B.preset || 'custom') : 'none';
+  $('boardOpts').classList.toggle('hide', !B.on);
+  if (document.activeElement !== $('bW')) $('bW').value = toU(B.w);
+  if (document.activeElement !== $('bH')) $('bH').value = toU(B.h);
+  $('bPortrait').classList.toggle('on', B.h >= B.w); $('bLandscape').classList.toggle('on', B.w > B.h);
+  document.querySelectorAll('.uLbl').forEach(e => e.textContent = docSet.unit);
+  syncLabels();
+}
+$('unit').onchange = () => { docSet.unit = $('unit').value; commit(); syncDocUI(); render(); reflect(); };
+$('boardPreset').onchange = () => {
+  const v = $('boardPreset').value, B = docSet.board;
+  if (v === 'none') B.on = false;
+  else if (v === 'custom') B.on = true;
+  else {
+    const [a, b, u] = PRESETS_BOARD[v], f = u === 'mm' ? MM : 1, land = B.w > B.h && B.on;
+    const W = a * f, H = b * f;
+    Object.assign(B, { on: true, preset: v, w: land ? Math.max(W, H) : (v === 'hd' ? W : Math.min(W, H)), h: land ? Math.min(W, H) : (v === 'hd' ? H : Math.max(W, H)) });
+    if (u === 'px' && docSet.unit !== 'px') { docSet.unit = 'px'; }
+    if (u === 'mm' && docSet.unit === 'px') { docSet.unit = 'mm'; }
+  }
+  commit(); syncDocUI(); fitView(); reflect();
+};
+for (const [id, key] of [['bW', 'w'], ['bH', 'h']]) {
+  $(id).addEventListener('change', () => { const v = parseFloat($(id).value); if (!(v > 0)) return; docSet.board[key] = v * UF(); docSet.board.preset = 'custom'; commit(); syncDocUI(); render(); });
+  $(id).addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $(id).blur(); });
+}
+const orient = land => { const B = docSet.board; if ((B.w > B.h) !== land) { [B.w, B.h] = [B.h, B.w]; commit(); syncDocUI(); fitView(); } };
+$('bPortrait').onclick = () => orient(false);
+$('bLandscape').onclick = () => orient(true);
+$('bFitBoard').onclick = () => {
+  if (!layerG.childNodes.length) return flash('Der er intet at tilpasse til');
+  const b = layerG.getBBox();
+  Object.assign(docSet.board, { x: b.x, y: b.y, w: Math.max(1, b.width), h: Math.max(1, b.height), preset: 'custom', on: true });
+  commit(); syncDocUI(); fitView();
+};
+
+/* ================= lag ================= */
+function renderLayers() {
+  const box = $('layers'); box.textContent = '';
+  const used = new Set([...sel].map(id => byId(id)?.layer));
+  [...layers].reverse().forEach(L => {
+    const row = document.createElement('div'); row.className = 'layer' + (L.id === activeLayer ? ' active' : '');
+    const eye = document.createElement('button'); eye.textContent = L.visible ? '👁' : '◌'; eye.title = L.visible ? 'Skjul' : 'Vis';
+    eye.onclick = ev => { ev.stopPropagation(); L.visible = !L.visible; if (!L.visible) shapes.forEach(s => s.layer === L.id && sel.delete(s.id)); commit(); render(); reflect(); };
+    const lock = document.createElement('button'); lock.textContent = L.locked ? '🔒' : '🔓'; lock.title = L.locked ? 'Lås op' : 'Lås';
+    lock.onclick = ev => { ev.stopPropagation(); L.locked = !L.locked; if (L.locked) shapes.forEach(s => s.layer === L.id && sel.delete(s.id)); commit(); render(); reflect(); };
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = L.name; nm.title = 'Dobbeltklik for at omdøbe';
+    nm.ondblclick = ev => {
+      ev.stopPropagation();
+      const inp = document.createElement('input'); inp.type = 'text'; inp.className = 'f'; inp.value = L.name;
+      nm.replaceWith(inp); inp.focus(); inp.select();
+      const done = () => { L.name = inp.value.trim() || L.name; commit(); renderLayers(); };
+      inp.onkeydown = k => { k.stopPropagation(); if (k.key === 'Enter') inp.blur(); if (k.key === 'Escape') { inp.value = L.name; inp.blur(); } };
+      inp.onblur = done;
+    };
+    const dot = document.createElement('span'); dot.className = 'dot' + (used.has(L.id) ? ' show' : ''); dot.title = 'Indeholder valgte objekter';
+    row.append(eye, lock, nm, dot);
+    row.onclick = () => { activeLayer = L.id; renderLayers(); };
+    box.appendChild(row);
+  });
+}
+$('bLayerAdd').onclick = () => {
+  const L = { id: uid('L'), name: 'Lag ' + (layers.length + 1), visible: true, locked: false };
+  const i = layers.findIndex(l => l.id === activeLayer); layers.splice(i + 1, 0, L); activeLayer = L.id; commit(); renderLayers();
+};
+$('bLayerDel').onclick = () => {
+  if (layers.length < 2) return flash('Der skal være mindst ét lag');
+  const id = activeLayer, i = layers.findIndex(l => l.id === id);
+  shapes = shapes.filter(s => s.layer !== id); layers.splice(i, 1);
+  activeLayer = layers[Math.max(0, i - 1)].id;
+  for (const sid of [...sel]) if (!byId(sid)) sel.delete(sid);
+  commit(); render(); reflect(); flash('Lag slettet – fortryd med Ctrl+Z', true);
+};
+const moveLayer = d => { const i = layers.findIndex(l => l.id === activeLayer), j = i + d; if (j < 0 || j >= layers.length) return; [layers[i], layers[j]] = [layers[j], layers[i]]; commit(); render(); renderLayers(); };
+$('bLayerUp').onclick = () => moveLayer(1);
+$('bLayerDown').onclick = () => moveLayer(-1);
+$('bToLayer').onclick = () => { if (!sel.size) return; for (const id of sel) byId(id).layer = activeLayer; commit(); render(); reflect(); };
+
+/* ================= zoom ================= */
+svg.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = svg.getBoundingClientRect();
+  zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
+}, { passive: false });
+function zoomAt(mx, my, f) {
+  const k = Math.min(64, Math.max(0.02, view.k * f));
+  view.x = mx - (mx - view.x) * k / view.k; view.y = my - (my - view.y) * k / view.k; view.k = k;
+  render();
+}
+function fitView() {
+  const B = docSet.board;
+  if (!layerG.childNodes.length && !B.on) { view = { x: 80, y: 60, k: 1 }; render(); return; }
+  let b = B.on ? { x: B.x, y: B.y, width: B.w, height: B.h } : layerG.getBBox();
+  const W = svg.clientWidth, H = svg.clientHeight, pad = 50;
+  const k = Math.min(8, Math.max(0.02, Math.min((W - 2 * pad) / Math.max(b.width, 1), (H - 2 * pad) / Math.max(b.height, 1))));
+  view = { k, x: (W - b.width * k) / 2 - b.x * k, y: (H - b.height * k) / 2 - b.y * k };
+  render();
+}
+
+/* ================= eksport / import ================= */
+function exportSVG(area, withProj) {
+  const defs = document.createElementNS(NS, 'defs');
+  const ser = e => e.outerHTML.replace(/ xmlns="[^"]*"/g, '');
+  const esc = t => t.replace(/[^\wæøåÆØÅ-]/g, '_');
+  let body = '';
+  for (const L of layers) {
+    if (!L.visible) continue;
+    const list = shapes.filter(s => s.layer === L.id); if (!list.length) continue;
+    body += `  <g id="${esc(L.name)}">\n` + list.map(s => '    ' + ser(shapeEl(s, defs))).join('\n') + '\n  </g>\n';
+  }
+  const B = docSet.board;
+  let x, y, w, h;
+  if (B.on && area !== 'all') { x = B.x; y = B.y; w = B.w; h = B.h; }
+  else {
+    if (!body) return '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"></svg>\n';
+    const b = layerG.getBBox(), pad = Math.ceil(Math.max(0, ...shapes.map(s => s.stroke ? s.sw : 0)) / 2) + 10;
+    x = Math.floor(b.x - pad); y = Math.floor(b.y - pad); w = Math.ceil(b.width + 2 * pad); h = Math.ceil(b.height + 2 * pad);
+  }
+  const dim = v => docSet.unit === 'px' ? String(r2(v)) : toU(v) + docSet.unit;
+  let meta = '';
+  if (withProj) {
+    const vis = new Set(layers.filter(L => L.visible).map(L => L.id)), images = {};
+    for (const q of shapes) if (q.type === 'image' && !vis.has(q.layer) && imageStore[q.imgId]) images[q.imgId] = imageStore[q.imgId];
+    const json = JSON.stringify({ v: 1, shapes, layers, guides, doc: docSet, images }).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+    meta = `  <metadata id="vektortegner-project">${json}</metadata>\n`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${r3(x)} ${r3(y)} ${r3(w)} ${r3(h)}" width="${dim(w)}" height="${dim(h)}">\n` + meta + (defs.childNodes.length ? '  ' + ser(defs) + '\n' : '') + body + '</svg>\n';
+}
+function paperColor(c) {
+  if (!c) return null;
+  if (c.type === 'gradient') {
+    const st = c.gradient.stops;
+    return { type: c.gradient.radial ? 'radial' : 'linear', stops: [[0, st[0].color.toCSS(true)], [1, st[st.length - 1].color.toCSS(true)]], angle: 0 };
+  }
+  if (c.alpha === 0) return null;
+  return c.toCSS(true);
+}
+function bumpIds() {
+  const all = [...Object.keys(imageStore), ...shapes.map(q => q.id), ...shapes.map(q => q.g || ''), ...layers.map(l => l.id)];
+  for (const id of all) { const n = parseInt(String(id).replace(/\D/g, '')); if (n >= nextId) nextId = n + 1; }
+}
+function openState(json, images) {
+  Object.assign(imageStore, images || {});
+  undoStack.push(lastState); redoStack = []; sel.clear();
+  restore(json); bumpIds(); saveImages();
+  activeLayer = (layers.filter(l => !l.template && !l.locked).pop() || layers[layers.length - 1]).id;
+  if (tool !== 'select') setTool('select');
+  fitView(); reflect();
+}
+function loadProject(d, text) {
+  const images = Object.assign({}, d.images);
+  const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+  doc.querySelectorAll('image').forEach(im => { const id = im.getAttribute('data-img'), h = im.getAttribute('href') || im.getAttribute('xlink:href'); if (id && h) images[id] = h; });
+  openState(JSON.stringify({ shapes: d.shapes, layers: d.layers, guides: d.guides || { x: [], y: [] }, doc: d.doc }), images);
+  flash('Projektet er åbnet med alt intakt – fortryd med Ctrl+Z for at gå tilbage', true);
+}
+function importSVG(text) {
+  const pm = text.match(/<metadata id="vektortegner-project">([\s\S]*?)<\/metadata>/);
+  if (pm) { try { const d = JSON.parse(pm[1]); if (d && d.shapes && d.layers) return loadProject(d, text); } catch (e) { console.error(e); } }
+  if (!initPaper()) return flash('Import kræver at paper.js kan indlæses (internetforbindelse)');
+  let item;
+  try { item = paper.project.importSVG(text, { expandShapes: true, insert: false }); } catch (e) { item = null; }
+  if (!item) return flash('Kunne ikke læse filen som SVG');
+  if (!canDraw()) return;
+  const added = [];
+  const walk = it => {
+    if (it.visible === false) return;
+    if (it.className === 'Path' || it.className === 'CompoundPath') {
+      const subs = paperToSubs(it); if (!subs.length) return;
+      let st = it.strokeColor && it.strokeWidth > 0 ? paperColor(it.strokeColor) : null;
+      if (st && typeof st !== 'string') st = st.stops[0][1];
+      added.push({ id: uid(), type: 'path', layer: activeLayer, subs, fill: paperColor(it.fillColor), stroke: st, sw: it.strokeWidth || 1, op: it.opacity,
+        cap: it.strokeCap || 'butt', join: it.strokeJoin || 'miter', dash: '', fillRule: it.fillRule === 'evenodd' ? 'evenodd' : 'nonzero' });
+      return;
+    }
+    if (it.className === 'PointText') {
+      const f = paperColor(it.fillColor);
+      added.push({ id: uid(), type: 'text', layer: activeLayer, x: it.point.x, y: it.point.y, text: it.content, size: (it.fontSize || 16) * Math.abs(it.matrix.scaling.y || 1),
+        rot: it.matrix.rotation || 0, fill: typeof f === 'string' ? f : '#000000', stroke: null, sw: 1, op: it.opacity, font: 'sans' });
+      return;
+    }
+    if (it.children) it.children.slice().forEach(walk);
+  };
+  walk(item); paper.project.clear();
+  if (!added.length) return flash('Fandt ingen figurer i filen');
+  if (added.length > 1) { const g = uid('g'); added.forEach(s => s.g = g); }
+  shapes.push(...added); sel = new Set(added.map(s => s.id));
+  if (tool !== 'select') setTool('select');
+  commit(); render(); fitView(); reflect();
+}
+function flash(msg, ok) {
+  const h = $('hint'); h.textContent = msg; h.style.color = ok ? '#1a7f37' : '#c0392b';
+  clearTimeout(flash.t); flash.t = setTimeout(() => { h.style.color = ''; updateHint(); }, 3000);
+}
+
+/* ================= knapper ================= */
+document.querySelectorAll('#tools button').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+document.querySelectorAll('[data-al]').forEach(b => b.onclick = () => align(b.dataset.al));
+document.querySelectorAll('[data-bool]').forEach(b => b.onclick = () => boolOp(b.dataset.bool));
+$('bDistH').onclick = () => distribute('h'); $('bDistV').onclick = () => distribute('v');
+$('bNew').onclick = () => { curDoc = ''; try { localStorage.removeItem('vt_cur'); } catch (e) {} if (!shapes.length) return; shapes = []; guides = { x: [], y: [] }; sel.clear(); commit(); render(); reflect(); flash('Nyt dokument – fortryd med Ctrl+Z', true); };
+$('fileIn').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(importSVG); e.target.value = ''; };
+const LOCAL = location.protocol === 'file:';
+let CAN_DL = LOCAL, dlCap = null, pngUrl = '', pngBlob = null;
+try { if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { if (d) { dlCap = d; CAN_DL = true; $('bDownload').classList.remove('hide'); if ($('modal').style.display === 'flex') refreshExport(); } }).catch(() => {}); } catch (e) {}
+async function refreshExport() {
+  const png = $('expFmt').value === 'png', area = $('expArea').value;
+  document.querySelectorAll('.exp-svg').forEach(e => e.classList.toggle('hide', png));
+  document.querySelectorAll('.exp-png').forEach(e => e.classList.toggle('hide', !png));
+  $('bDownload').classList.toggle('hide', !CAN_DL);
+  if (!png) {
+    $('exportTxt').value = exportSVG(area, $('expProj').checked);
+    $('expHelp').innerHTML = CAN_DL ? 'Download filen, eller kopiér koden.' : 'Kopiér koden og gem den i en fil med endelsen <b>.svg</b>. Den kan åbnes i browsere, Inkscape, Illustrator, Figma m.fl.';
+    return;
+  }
+  $('expHelp').textContent = 'Tegner…';
+  try {
+    let t = exportSVG(area, false);
+    const vb = t.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
+    const sc = Math.min(+$('expScale').value, 8000 / Math.max(vb[2], vb[3], 1)), W = Math.max(1, Math.round(vb[2] * sc)), H = Math.max(1, Math.round(vb[3] * sc));
+    t = t.replace(/width="[^"]*" height="[^"]*"/, `width="${W}" height="${H}"`);
+    const img = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(t));
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+    if ($('expBg').checked) { c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); }
+    c.drawImage(img, 0, 0, W, H);
+    pngUrl = cv.toDataURL('image/png'); $('pngImg').src = pngUrl;
+    pngBlob = await new Promise(r => cv.toBlob(r, 'image/png'));
+    $('pngDim').textContent = `${W} × ${H} px`;
+    $('expHelp').innerHTML = CAN_DL ? 'Download billedet, eller højreklik på det.' : 'Højreklik på billedet og vælg <b>Gem billede som…</b> (eller Kopiér billede).';
+  } catch (e) { console.error(e); $('expHelp').textContent = 'PNG-billedet kunne ikke laves'; }
+}
+$('bExport').onclick = () => { $('expAreaWrap').classList.toggle('hide', !docSet.board.on); $('modal').style.display = 'flex'; refreshExport(); };
+['expFmt', 'expArea', 'expProj', 'expScale', 'expBg'].forEach(id => $(id).addEventListener('change', refreshExport));
+$('bDownload').onclick = async () => {
+  const png = $('expFmt').value === 'png', filename = (curDoc || 'tegning').replace(/[\\/:*?"<>|]/g, '_') + (png ? '.png' : '.svg');
+  const data = png ? pngBlob : new Blob([$('exportTxt').value], { type: 'image/svg+xml' });
+  if (!data) return;
+  if (dlCap) {
+    try { await dlCap.save({ filename, data }); flash(`${filename} er gemt`, true); }
+    catch (e) { if (!e || e.code !== 'declined') flash('Filen kunne ikke gemmes her – kopiér koden eller højreklik på billedet i stedet'); }
+    return;
+  }
+  if (!LOCAL) return;
+  const url = URL.createObjectURL(data), a = document.createElement('a');
+  a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+};
+$('bClose').onclick = () => $('modal').style.display = 'none';
+$('modal').onclick = e => { if (e.target.id === 'modal') $('modal').style.display = 'none'; };
+$('bCopy').onclick = async () => {
+  const t = $('exportTxt'); let ok = false;
+  try { await navigator.clipboard.writeText(t.value); ok = true; } catch (e) { t.select(); try { ok = document.execCommand('copy'); } catch (e2) {} }
+  $('bCopy').textContent = ok ? 'Kopieret ✓' : 'Markér og kopiér manuelt';
+  setTimeout(() => $('bCopy').textContent = 'Kopiér', 1800);
+};
+
+/* ================= mine tegninger ================= */
+let curDoc = ''; try { curDoc = localStorage.getItem('vt_cur') || ''; } catch (e) {}
+function docIndex() { try { return JSON.parse(localStorage.getItem('vt_docs') || '[]'); } catch (e) { return []; } }
+function saveDoc(name) {
+  name = (name || '').trim(); if (!name) { flash('Skriv et navn til tegningen'); return false; }
+  const used = {}; (lastState.match(/"imgId":"[^"]+"/g) || []).forEach(m => { const id = m.slice(9, -1); if (imageStore[id]) used[id] = imageStore[id]; });
+  try {
+    localStorage.setItem('vt_doc_' + name, JSON.stringify({ state: lastState, images: used }));
+    const idx = docIndex().filter(d => d.name !== name); idx.unshift({ name, t: Date.now() });
+    localStorage.setItem('vt_docs', JSON.stringify(idx)); localStorage.setItem('vt_cur', name);
+  } catch (e) { flash('Der er ikke plads nok i browseren (typisk pga. store billeder) – eksportér som SVG med projektdata i stedet'); return false; }
+  curDoc = name; flash(`"${name}" er gemt`, true); return true;
+}
+function renderDocs() {
+  const box = $('docList'), idx = docIndex(); box.textContent = '';
+  if (!idx.length) { const e = document.createElement('div'); e.className = 'help'; e.style.padding = '8px'; e.textContent = 'Ingen gemte tegninger endnu.'; box.appendChild(e); }
+  for (const d of idx) {
+    const row = document.createElement('div'); row.className = 'doc';
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = d.name + (d.name === curDoc ? '  (aktuel)' : '');
+    const dt = document.createElement('span'); dt.className = 'dt'; dt.textContent = new Date(d.t).toLocaleString('da-DK', { dateStyle: 'short', timeStyle: 'short' });
+    const op = document.createElement('button'); op.textContent = 'Åbn';
+    op.onclick = () => {
+      let data; try { data = JSON.parse(localStorage.getItem('vt_doc_' + d.name)); } catch (e) {}
+      if (!data) return flash('Tegningen kunne ikke læses');
+      curDoc = d.name; try { localStorage.setItem('vt_cur', curDoc); } catch (e) {}
+      $('docsModal').style.display = 'none'; openState(data.state, data.images);
+      flash(`"${d.name}" er åbnet – den forrige tegning kan hentes med Ctrl+Z`, true);
+    };
+    const rm = document.createElement('button'); rm.textContent = 'Slet';
+    rm.onclick = () => {
+      if (rm.dataset.sure) { try { localStorage.removeItem('vt_doc_' + d.name); localStorage.setItem('vt_docs', JSON.stringify(docIndex().filter(q => q.name !== d.name))); } catch (e) {} if (curDoc === d.name) curDoc = ''; renderDocs(); }
+      else { rm.dataset.sure = 1; rm.textContent = 'Sikker?'; rm.style.color = '#ff6b6b'; }
+    };
+    row.append(nm, dt, op, rm); box.appendChild(row);
+  }
+}
+function openDocs() { $('docName').value = curDoc; renderDocs(); $('docsModal').style.display = 'flex'; $('docName').focus(); }
+$('bDocs').onclick = openDocs;
+$('docSave').onclick = () => { if (saveDoc($('docName').value)) renderDocs(); };
+$('docName').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('docSave').click(); if (e.key === 'Escape') $('docClose').click(); });
+$('docClose').onclick = () => $('docsModal').style.display = 'none';
+$('docsModal').onclick = e => { if (e.target.id === 'docsModal') $('docsModal').style.display = 'none'; };
+$('bTrash').onclick = del;
+$('bUndo').onclick = undo; $('bRedo').onclick = redo;
+$('bGroup').onclick = group; $('bUngroup').onclick = ungroup;
+const toggle = (btn, fn) => { $(btn).onclick = () => { fn($(btn).classList.toggle('on')); render(); }; };
+toggle('bGrid', v => { showGrid = v; });
+toggle('bSnap', v => gridSnap = v);
+toggle('bSmart', v => smart = v);
+toggle('bRulers', v => showRulers = v);
+toggle('bGuides', v => showGuides = v);
+$('bZoomIn').onclick = () => zoomAt(svg.clientWidth / 2, svg.clientHeight / 2, 1.25);
+$('bZoomOut').onclick = () => zoomAt(svg.clientWidth / 2, svg.clientHeight / 2, 0.8);
+$('zoomLbl').onclick = fitView;
+$('bDup').onclick = duplicate; $('bToPath').onclick = toPath;
+$('bFront').onclick = () => arrange('front'); $('bBack').onclick = () => arrange('back');
+$('bUp').onclick = () => arrange('up'); $('bDown').onclick = () => arrange('down');
+$('bFlipH').onclick = () => flip('h'); $('bFlipV').onclick = () => flip('v');
+$('bCorner').onclick = () => { const s = byId([...sel][0]); if (s && nodeSel.size) { ensurePath(s); toggleSmooth(s, [...nodeSel], false); } };
+$('bSmooth').onclick = () => { const s = byId([...sel][0]); if (s && nodeSel.size) { ensurePath(s); toggleSmooth(s, [...nodeSel], true); } };
+$('bDelNode').onclick = deleteNodes;
+$('bToggleClose').onclick = () => {
+  const s = byId([...sel][0]); if (!s || s.type === 'text') return;
+  ensurePath(s);
+  const sis = nodeSel.size ? new Set([...nodeSel].map(k => +k.split(':')[0])) : new Set(s.subs.map((_, i) => i));
+  sis.forEach(i => s.subs[i].closed = !s.subs[i].closed);
+  if (s.subs.some(sb => sb.closed) && !s.fill) s.fill = fillValue();
+  commit(); render();
+};
+const bind = (id, key, live = true) => {
+  const el = $(id);
+  if (live) el.addEventListener('input', () => applyStyle(key));
+  el.addEventListener('change', () => applyStyle(key, true));
+};
+bind('fillType', 'fill', false); bind('fillC', 'fill'); bind('fillC2', 'fill'); bind('gAng', 'fill');
+$('strokeC').addEventListener('input', () => { $('strokeNone').checked = false; applyStyle('stroke'); });
+$('strokeC').addEventListener('change', () => applyStyle('stroke', true));
+bind('strokeNone', 'stroke', false); bind('sw', 'sw'); bind('op', 'op');
+bind('dash', 'dash', false); bind('cap', 'cap', false); bind('join', 'join', false); bind('arrS', 'arrS', false); bind('arrE', 'arrE', false); bind('rx', 'rx');
+bind('fs', 'fs'); bind('font', 'font', false); bind('bold', 'bold', false); bind('italic', 'italic', false); bind('talign', 'align', false);
+for (const [id, key] of [['tX', 'x'], ['tY', 'y'], ['tW', 'w'], ['tH', 'h']]) {
+  $(id).addEventListener('change', () => setBox(key, parseFloat($(id).value) * UF()));
+  $(id).addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $(id).blur(); });
+}
+$('tRot').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { rotateSel(parseFloat($('tRot').value) || 0); $('tRot').value = 0; $('tRot').blur(); } });
+
+/* ================= billeder ================= */
+function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+function readFile(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }); }
+async function placeImage(file, at) {
+  if (!canDraw()) return;
+  let url = await readFile(file), img;
+  try { img = await loadImg(url); } catch (e) { return flash('Kunne ikke læse billedet'); }
+  const MAX = 2400, big = Math.max(img.naturalWidth, img.naturalHeight);
+  if (big > MAX) {
+    const k = MAX / big, c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    url = /png|gif|webp/.test(file.type) ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.92);
+  }
+  const imgId = uid('img'); imageStore[imgId] = url;
+  const vw = svg.clientWidth / view.k, vh = svg.clientHeight / view.k;
+  const fit = Math.min(1, (vw * 0.7) / img.naturalWidth, (vh * 0.7) / img.naturalHeight);
+  const w = img.naturalWidth * fit, h = img.naturalHeight * fit;
+  const c = at || { x: (svg.clientWidth / 2 - view.x) / view.k, y: (svg.clientHeight / 2 - view.y) / view.k };
+  const sh = { id: uid(), type: 'image', layer: activeLayer, imgId, x: c.x - w / 2, y: c.y - h / 2, w, h, op: 1, fill: null, stroke: null, sw: 0 };
+  shapes.push(sh);
+  if (tool !== 'select') setTool('select');
+  sel = new Set([sh.id]); commit(); saveImages(); render(); reflect();
+  flash('Billede placeret – brug "Auto-spor" i panelet til højre, eller gør det til skabelon og spor med pennen', true);
+}
+$('imgIn').onchange = e => { const f = e.target.files[0]; if (f) placeImage(f); e.target.value = ''; };
+stage.addEventListener('dragover', e => { e.preventDefault(); });
+stage.addEventListener('drop', e => {
+  e.preventDefault();
+  const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (!f) return;
+  if (f.type === 'image/svg+xml' || /\.svg$/i.test(f.name)) f.text().then(importSVG);
+  else if (f.type.startsWith('image/')) placeImage(f, toWorld(e));
+});
+let pasteHandled = false;
+window.addEventListener('paste', e => {
+  const t = e.target.tagName; if (t === 'INPUT' || t === 'TEXTAREA') return;
+  pasteHandled = true;
+  const items = [...(e.clipboardData ? e.clipboardData.items : [])];
+  const it = items.find(i => i.kind === 'file' && i.type.startsWith('image/'));
+  e.preventDefault();
+  if (it) placeImage(it.getAsFile()); else paste();
+});
+function makeTemplate(s) {
+  let L = layers.find(l => l.template);
+  if (!L) { L = { id: uid('L'), name: 'Skabelon', visible: true, locked: true, template: true }; layers.unshift(L); }
+  L.visible = true; L.locked = true;
+  s.layer = L.id; s.op = Math.min(s.op, 0.4);
+  if (activeLayer === L.id) activeLayer = layers.find(l => !l.template).id;
+  sel.delete(s.id);
+}
+$('bTemplate').onclick = () => {
+  const imgs = [...sel].map(byId).filter(s => s && s.type === 'image'); if (!imgs.length) return;
+  imgs.forEach(makeTemplate);
+  if (tool !== 'pen') setTool('pen');
+  commit(); render(); reflect(); flash('Billedet er nu en låst skabelon – spor med pennen. Lås op i Lag-panelet.', true);
+};
+
+/* ================= auto-sporing ================= */
+function quantize(d, N, n) {
+  let seed = 987654321; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const step = Math.max(1, Math.floor(N / 25000)), samp = [];
+  for (let i = 0; i < N; i += step) if (d[i * 4 + 3] > 127) samp.push([d[i * 4], d[i * 4 + 1], d[i * 4 + 2]]);
+  const labels = new Int16Array(N).fill(-1);
+  if (!samp.length) return { labels, centers: [], order: [], rank: [] };
+  const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+  const C = [samp[Math.floor(rnd() * samp.length)].slice()];
+  const best = samp.map(p => d2(p, C[0]));
+  while (C.length < n) {
+    const tot = best.reduce((a, b) => a + b, 0); if (tot === 0) break;
+    let r = rnd() * tot, i = 0; while (i < best.length - 1 && r > best[i]) { r -= best[i]; i++; }
+    const c = samp[i].slice(); C.push(c);
+    for (let j = 0; j < samp.length; j++) { const v = d2(samp[j], c); if (v < best[j]) best[j] = v; }
+  }
+  const near = p => { let bi = 0, bd = Infinity; for (let c = 0; c < C.length; c++) { const v = d2(p, C[c]); if (v < bd) { bd = v; bi = c; } } return bi; };
+  for (let it = 0; it < 12; it++) {
+    const sum = C.map(() => [0, 0, 0, 0]);
+    for (const p of samp) { const c = near(p), q = sum[c]; q[0] += p[0]; q[1] += p[1]; q[2] += p[2]; q[3]++; }
+    sum.forEach((q, c) => { if (q[3]) C[c] = [q[0] / q[3], q[1] / q[3], q[2] / q[3]]; });
+  }
+  const count = new Array(C.length).fill(0), px = [0, 0, 0];
+  for (let i = 0; i < N; i++) {
+    if (d[i * 4 + 3] <= 127) continue;
+    px[0] = d[i * 4]; px[1] = d[i * 4 + 1]; px[2] = d[i * 4 + 2];
+    const c = near(px); labels[i] = c; count[c]++;
+  }
+  const order = C.map((_, i) => i).filter(i => count[i] > 0).sort((a, b) => count[b] - count[a]);
+  const rank = []; order.forEach((c, r) => rank[c] = r);
+  return { labels, centers: C, order, rank };
+}
+function traceMask(mask, W, H) {
+  const V = W + 1, out = new Map();
+  const add = (a, b) => { let l = out.get(a); if (!l) out.set(a, l = []); l.push(b); };
+  const inside = (x, y) => x >= 0 && y >= 0 && x < W && y < H && mask[y * W + x] === 1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (mask[y * W + x] !== 1) continue;
+    if (!inside(x, y - 1)) add(y * V + x, y * V + x + 1);
+    if (!inside(x + 1, y)) add(y * V + x + 1, (y + 1) * V + x + 1);
+    if (!inside(x, y + 1)) add((y + 1) * V + x + 1, (y + 1) * V + x);
+    if (!inside(x - 1, y)) add((y + 1) * V + x, y * V + x);
+  }
+  const loops = [];
+  for (const [start, list] of out) {
+    while (list.length) {
+      const pts = [start]; let a = start, b = list.pop(), guard = 0;
+      while (b !== start && guard++ < 5e6) {
+        pts.push(b);
+        const l = out.get(b); if (!l || !l.length) break;
+        let pick = l.length - 1;
+        if (l.length > 1) {
+          const dx1 = b % V - a % V, dy1 = Math.floor(b / V) - Math.floor(a / V);
+          for (let i = 0; i < l.length; i++) { const dx2 = l[i] % V - b % V, dy2 = Math.floor(l[i] / V) - Math.floor(b / V); if (dx1 * dy2 - dy1 * dx2 > 0) { pick = i; break; } }
+        }
+        const nb = l.splice(pick, 1)[0]; a = b; b = nb;
+      }
+      if (pts.length >= 4) loops.push(pts.map(v => [v % V, Math.floor(v / V)]));
+    }
+  }
+  return loops;
+}
+function polyArea(p) { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += (p[j][0] + p[i][0]) * (p[j][1] - p[i][1]); return a / 2; }
+function simplifyClosed(pts, eps) {
+  if (pts.length < 5) return pts;
+  let far = 0, fd = -1;
+  for (let i = 1; i < pts.length; i++) { const d = (pts[i][0] - pts[0][0]) ** 2 + (pts[i][1] - pts[0][1]) ** 2; if (d > fd) { fd = d; far = i; } }
+  const a = simplify(pts.slice(0, far + 1), eps), b = simplify(pts.slice(far).concat([pts[0]]), eps);
+  return a.slice(0, -1).concat(b.slice(0, -1));
+}
+function fitLoop(lp, eps, cornerCos) {
+  const n = lp.length, mid = [];
+  for (let i = 0; i < n; i++) { const p = lp[i], q = lp[(i + 1) % n]; mid.push([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]); }
+  const pts = simplifyClosed(mid, eps), N = pts.length;
+  if (N < 3) return [];
+  const LONG = Math.max(8, eps * 8);
+  const info = pts.map((p, i) => {
+    const a = pts[(i - 1 + N) % N], b = pts[(i + 1) % N];
+    const v1 = [p[0] - a[0], p[1] - a[1]], v2 = [b[0] - p[0], b[1] - p[1]], l1 = Math.hypot(...v1), l2 = Math.hypot(...v2);
+    const cos = l1 && l2 ? (v1[0] * v2[0] + v1[1] * v2[1]) / (l1 * l2) : 1;
+    return { a, b, v1, v2, l1, l2, corner: cos < cornerCos };
+  });
+  return pts.map((p, i) => {
+    const { a, b, v1, v2, l1, l2, corner } = info[i], node = { x: p[0], y: p[1] };
+    if (corner) return node;
+    const prevC = info[(i - 1 + N) % N].corner, nextC = info[(i + 1) % N].corner;
+    const tx = (b[0] - a[0]) / 2, ty = (b[1] - a[1]) / 2, tl = Math.hypot(tx, ty) || 1;
+    const straightIn = l1 > LONG && (prevC || l1 > 2 * l2), straightOut = l2 > LONG && (nextC || l2 > 2 * l1);
+    node.i = straightIn ? [p[0] - v1[0] / 3, p[1] - v1[1] / 3] : [p[0] - tx / tl * l1 / 3, p[1] - ty / tl * l1 / 3];
+    node.o = straightOut ? [p[0] + v2[0] / 3, p[1] + v2[1] / 3] : [p[0] + tx / tl * l2 / 3, p[1] + ty / tl * l2 / 3];
+    return node;
+  });
+}
+const toHex2 = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+async function runTrace(s, o) {
+  const img = await loadImg(imageStore[s.imgId]);
+  const k = Math.min(1, o.res / Math.max(img.naturalWidth, img.naturalHeight));
+  const W = Math.max(2, Math.round(img.naturalWidth * k)), H = Math.max(2, Math.round(img.naturalHeight * k));
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H).data, N = W * H, masks = [];
+  if (o.mode === 'bw') {
+    const m = new Uint8Array(N);
+    for (let i = 0; i < N; i++) { const a = d[i * 4 + 3], lum = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]; m[i] = a > 127 && lum < o.thr ? 1 : 0; }
+    masks.push({ color: o.ink, m });
+  } else {
+    const q = quantize(d, N, o.colors);
+    for (let r = o.removeBg ? 1 : 0; r < q.order.length; r++) {
+      const m = new Uint8Array(N);
+      for (let i = 0; i < N; i++) { const L = q.labels[i]; m[i] = L >= 0 && q.rank[L] >= r ? 1 : 0; }
+      masks.push({ color: toHex2(q.centers[q.order[r]]), m });
+    }
+  }
+  const out = []; let nodes = 0;
+  for (const M of masks) {
+    const subs = [];
+    for (const lp of traceMask(M.m, W, H)) {
+      if (Math.abs(polyArea(lp)) < Math.max(1, o.minArea)) continue;
+      const ns = fitLoop(lp, o.eps, o.cornerCos);
+      if (ns.length >= 3) { subs.push({ closed: true, nodes: ns }); nodes += ns.length; }
+    }
+    if (subs.length) out.push({ color: M.color, subs });
+  }
+  return { W, H, layers: out, nodes };
+}
+let traceSrc = null, traceResult = null, traceTimer = null, traceRun = 0;
+function traceOpts() {
+  return {
+    mode: $('trMode').value, thr: +$('trThr').value, ink: $('trInk').value, colors: Math.max(2, Math.min(24, +$('trColors').value || 6)),
+    removeBg: $('trBg').checked, res: +$('trRes').value, eps: 0.2 + (+$('trSmooth').value) * 0.3,
+    cornerCos: [-2, -0.5, -0.3, -0.1, 0.1, 0.25, 0.4, 0.55, 0.7, 0.8, 0.9][+$('trCorner').value], minArea: +$('trNoise').value
+  };
+}
+function traceLabels() {
+  for (const id of ['trThr', 'trRes', 'trSmooth', 'trCorner', 'trNoise']) $(id + 'V').textContent = $(id).value;
+  const bw = $('trMode').value === 'bw';
+  document.querySelectorAll('.tr-bw').forEach(e => e.classList.toggle('hide', !bw));
+  document.querySelectorAll('.tr-color').forEach(e => e.classList.toggle('hide', bw));
+  $('tprev').classList.toggle('cmp', $('trCmp').checked);
+}
+function schedulePreview() {
+  traceLabels(); clearTimeout(traceTimer);
+  $('traceBusy').style.display = 'block';
+  traceTimer = setTimeout(async () => {
+    const run = ++traceRun;
+    try {
+      const r = await runTrace(traceSrc, traceOpts());
+      if (run !== traceRun) return;
+      traceResult = r;
+      const pv = $('tracePrev'); pv.textContent = ''; pv.setAttribute('viewBox', `0 0 ${r.W} ${r.H}`);
+      for (const L of r.layers) mk('path', { d: subsToD(L.subs), fill: L.color, 'fill-rule': 'evenodd' }, pv);
+      const paths = r.layers.reduce((t, L) => t + L.subs.length, 0);
+      $('traceStat').textContent = `${r.layers.length} farve${r.layers.length === 1 ? '' : 'r'} · ${paths} former · ${r.nodes} ankerpunkter` + (r.nodes > 30000 ? ' – meget tungt, prøv lavere detalje eller højere støjfilter' : '');
+    } catch (e) { console.error(e); $('traceStat').textContent = 'Sporingen mislykkedes'; }
+    if (run === traceRun) $('traceBusy').style.display = 'none';
+  }, 120);
+}
+const PRESETS = {
+  logo: { trMode: 'color', trColors: 6, trBg: true, trRes: 600, trSmooth: 4, trCorner: 5, trNoise: 12 },
+  bw: { trMode: 'bw', trThr: 128, trRes: 700, trSmooth: 4, trCorner: 5, trNoise: 10 },
+  sketch: { trMode: 'bw', trThr: 170, trRes: 900, trSmooth: 3, trCorner: 4, trNoise: 20 },
+  photo: { trMode: 'color', trColors: 16, trBg: false, trRes: 500, trSmooth: 3, trCorner: 3, trNoise: 6 }
+};
+$('trPreset').onchange = () => {
+  const p = PRESETS[$('trPreset').value]; if (!p) return;
+  for (const k in p) { const el = $(k); if (el.type === 'checkbox') el.checked = p[k]; else el.value = p[k]; }
+  schedulePreview();
+};
+['trMode', 'trThr', 'trInk', 'trColors', 'trBg', 'trRes', 'trSmooth', 'trCorner', 'trNoise'].forEach(id => $(id).addEventListener('input', () => { $('trPreset').value = ''; schedulePreview(); }));
+$('trCmp').onchange = traceLabels;
+$('trColors').addEventListener('keydown', e => e.stopPropagation());
+function openTrace() {
+  const s = [...sel].map(byId).find(x => x && x.type === 'image');
+  if (!s) return flash('Vælg et billede først');
+  traceSrc = s; traceResult = null;
+  $('traceOrig').src = imageStore[s.imgId];
+  $('tracePrev').textContent = ''; $('traceStat').textContent = '';
+  $('traceModal').style.display = 'flex';
+  schedulePreview();
+}
+$('bTrace').onclick = openTrace;
+$('trCancel').onclick = () => { $('traceModal').style.display = 'none'; traceRun++; };
+$('trOk').onclick = () => {
+  const r = traceResult, s = traceSrc; if (!r || !r.layers.length) return;
+  $('traceModal').style.display = 'none';
+  const fx = x => s.x + x * s.w / r.W, fy = y => s.y + y * s.h / r.H;
+  const L = { id: uid('L'), name: 'Sporing', visible: true, locked: false };
+  const li = layers.findIndex(l => l.id === s.layer);
+  layers.splice(li + 1, 0, L); activeLayer = L.id;
+  const g = r.layers.length > 1 ? uid('g') : null, added = [];
+  for (const T of r.layers) {
+    const ns = { id: uid(), type: 'path', layer: L.id, subs: clone(T.subs), fill: T.color, stroke: null, sw: 1, op: 1, dash: '', cap: 'round', join: 'round', fillRule: 'evenodd' };
+    mapPathPts(ns, (x, y) => [fx(x), fy(y)]);
+    if (g) ns.g = g;
+    shapes.push(ns); added.push(ns.id);
+  }
+  if ($('trHide').checked) { makeTemplate(s); layers.find(l => l.template).visible = false; }
+  if (tool !== 'select') setTool('select');
+  sel = new Set(added); commit(); render(); reflect();
+  flash('Sporing indsat på laget "Sporing" – opdel gruppen (Ctrl+Shift+G) for at redigere farverne enkeltvis', true);
+};
+
+/* ================= højrekliksmenu ================= */
+const ctx = $('ctx');
+svg.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  finishPen(); commitText();
+  const id = e.target.dataset && e.target.dataset.id;
+  if (id && byId(id) && !sel.has(id)) { sel = new Set(groupOf(id)); nodeSel.clear(); render(); reflect(); }
+  const has = sel.size > 0;
+  ctx.querySelectorAll('button').forEach(b => {
+    b.disabled = b.dataset.c === 'paste' ? !clipboard : !has;
+    b.style.opacity = b.disabled ? .4 : 1;
+  });
+  ctx.style.display = 'block';
+  const w = ctx.offsetWidth, h = ctx.offsetHeight;
+  ctx.style.left = Math.min(e.clientX, innerWidth - w - 6) + 'px';
+  ctx.style.top = Math.min(e.clientY, innerHeight - h - 6) + 'px';
+});
+const hideCtx = () => ctx.style.display = 'none';
+window.addEventListener('pointerdown', e => { if (!ctx.contains(e.target)) hideCtx(); }, true);
+ctx.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  hideCtx();
+  ({ del, dup: duplicate, copy: copySel, paste, group, ungroup, front: () => arrange('front'), back: () => arrange('back'), path: toPath, outline: textToOutlines, offset: openOffset, join: joinPaths, repeat: openRepeat, same: selectSame, mask: makeMask, unmask: releaseMask })[b.dataset.c]();
+});
+
+/* ================= tastatur ================= */
+window.addEventListener('keydown', e => {
+  const tag = e.target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (ctx.style.display === 'block' && e.key === 'Escape') { hideCtx(); return; }
+  if ($('docsModal').style.display === 'flex') { if (e.key === 'Escape') $('docClose').click(); return; }
+  if ($('repModal').style.display === 'flex') { if (e.key === 'Escape') $('repCancel').click(); if (e.key === 'Enter') $('repOk').click(); return; }
+  if ($('offsetModal').style.display === 'flex') { if (e.key === 'Escape') $('offCancel').click(); if (e.key === 'Enter') $('offOk').click(); return; }
+  if ($('traceModal').style.display === 'flex') { if (e.key === 'Escape') $('trCancel').click(); return; }
+  if ($('modal').style.display === 'flex') { if (e.key === 'Escape') $('modal').style.display = 'none'; return; }
+  const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (e.code === 'Space') { if (!spaceDown) { spaceDown = true; if (!drag) svg.style.cursor = 'grab'; } e.preventDefault(); return; }
+  if (c) {
+    if (k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+    if (k === 'y') { e.preventDefault(); redo(); return; }
+    if (k === 'd') { e.preventDefault(); duplicate(); return; }
+    if (k === 'c') { copySel(); return; }
+    if (k === 'x') { copySel(); del(); return; }
+    if (k === 'v') { pasteHandled = false; setTimeout(() => { if (!pasteHandled) paste(); }, 60); return; }
+    if (k === 'g') { e.preventDefault(); e.shiftKey ? ungroup() : group(); return; }
+    if (k === 'j') { e.preventDefault(); joinPaths(); return; }
+    if (k === 's') { e.preventDefault(); if (curDoc && !e.shiftKey) saveDoc(curDoc); else openDocs(); return; }
+    if (e.code === 'Digit7') { e.preventDefault(); e.altKey ? releaseMask() : makeMask(); return; }
+    if (k === 'a') { e.preventDefault(); if (tool !== 'select') setTool('select'); sel = new Set(shapes.filter(s => { const L = layerOf(s.layer); return L.visible && !L.locked; }).map(s => s.id)); render(); reflect(); return; }
+    if (k === 'r') { e.preventDefault(); $('bRulers').click(); return; }
+    if (k === 'u') { e.preventDefault(); $('bSmart').click(); return; }
+    if (k === ';') { e.preventDefault(); $('bGuides').click(); return; }
+    if (k === "'") { e.preventDefault(); $('bGrid').click(); return; }
+    if (k === '0') { e.preventDefault(); fitView(); return; }
+    if (k === '+' || k === '=') { e.preventDefault(); $('bZoomIn').click(); return; }
+    if (k === '-') { e.preventDefault(); $('bZoomOut').click(); return; }
+    if (e.key === ']' || e.key === '}') { arrange(e.shiftKey ? 'front' : 'up'); return; }
+    if (e.key === '[' || e.key === '{') { arrange(e.shiftKey ? 'back' : 'down'); return; }
+    return;
+  }
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); del(); return; }
+  if (e.key === 'Enter' && penDraft) { finishPen(); return; }
+  if (e.key === 'Escape') { if (penDraft) finishPen(); else { sel.clear(); nodeSel.clear(); render(); reflect(); } return; }
+  const step = e.shiftKey ? 10 : 1;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); return nudge(-step, 0); }
+  if (e.key === 'ArrowRight') { e.preventDefault(); return nudge(step, 0); }
+  if (e.key === 'ArrowUp') { e.preventDefault(); return nudge(0, -step); }
+  if (e.key === 'ArrowDown') { e.preventDefault(); return nudge(0, step); }
+  const map = { v: 'select', a: 'direct', p: 'pen', n: 'pencil', l: 'line', r: 'rect', e: 'ellipse', s: 'star', t: 'text', i: 'eyedrop', h: 'hand', c: 'scissors', x: 'erase', m: 'measure', z: 'zoom' };
+  if (map[k]) setTool(map[k]);
+});
+window.addEventListener('keyup', e => {
+  if (e.code === 'Space') { spaceDown = false; if (!drag) svg.style.cursor = toolCursor(); }
+});
+window.addEventListener('resize', render);
+
+/* ================= installerbar app (kun på egen webadresse) ================= */
+try {
+  if (location.protocol === 'https:' && window.self === window.top && 'serviceWorker' in navigator) {
+    const add = (rel, href) => { const l = document.createElement('link'); l.rel = rel; l.href = href; document.head.appendChild(l); };
+    add('manifest', 'manifest.webmanifest'); add('icon', 'icon.svg');
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+} catch (e) {}
+
+/* ================= start ================= */
+load();
+syncDocUI();
+setTool('select');
+render();
+if (shapes.length || docSet.board.on) fitView();
+reflect();
+window.__vt = { get doc() { return docSet; }, get shapes() { return shapes; }, get sel() { return sel; }, get layers() { return layers; }, get guides() { return guides; } };
+})();
+</script>
+</body>
+</html>

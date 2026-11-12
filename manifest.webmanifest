@@ -1,0 +1,16 @@
+{
+  "name": "Kontur",
+  "short_name": "Kontur",
+  "description": "Vektortegneprogram til logoer, illustrationer og skærelinjer",
+  "lang": "da",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1e2128",
+  "theme_color": "#262a33",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

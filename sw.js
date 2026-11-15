@@ -1,6 +1,6 @@
 // Kontur – gør programmet tilgængeligt offline.
 // Netværk først (så nye versioner slår igennem med det samme), cache som reserve.
-const CACHE = 'kontur-v1';
+const CACHE = 'kontur-v2';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png',
   'https://cdnjs.cloudflare.com/ajax/libs/paper.js/0.12.18/paper-core.min.js'];
 
@@ -16,6 +16,6 @@ self.addEventListener('fetch', e => {
     fetch(e.request).then(r => {
       if (r && (r.ok || r.type === 'opaque')) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
       return r;
-    }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html')))
+    }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || (e.request.mode === 'navigate' ? caches.match('index.html') : Response.error())))
   );
 });

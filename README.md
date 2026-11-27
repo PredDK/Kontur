@@ -11,7 +11,7 @@ Hele programmet ligger i én fil, `index.html`, og kræver ingen installation.
 - **Billeder:** placér PNG/JPG, brug dem som sporingsskabelon, eller auto-spor dem til vektorer
 - **Præcision:** mm/cm/pt/px, tegneområde (A5–A2 m.fl.), linealer, hjælpelinjer, smart snap, målebånd
 - **Organisering:** lag, grupper, justér og fordel, farveprøver, gentag i gitter eller cirkel
-- **Filer:** eksport til SVG (med projektdata, så filen kan genåbnes med alt intakt) og PNG
+- **Filer:** åbner SVG og Amadine-filer (.amdn); eksport til SVG (med projektdata, så filen kan genåbnes med alt intakt) og PNG
 - **Sprog:** dansk, engelsk, tysk, svensk og norsk – vælges automatisk efter systemets sprog og kan skiftes i Dokument-panelet
 
 ## Sådan bruges det

@@ -227,7 +227,7 @@
         <div class="row"><label>Streg</label><span class="chk"><input type="checkbox" id="strokeNone">ingen</span><input type="color" id="strokeC" value="#1b1f2a"></div>
         <div class="row"><label>Stregbredde</label><span class="val" id="swV" style="width:70px">2</span></div>
         <div class="row"><input type="range" id="sw" min="0" max="40" step="0.5" value="2"></div>
-        <div class="row"><select id="dash" title="Stregtype"><option value="">Fuld streg</option><option value="dash">Stiplet</option><option value="dot">Prikket</option></select>
+        <div class="row"><select id="dash" title="Stregtype"><option value="">Fuld streg</option><option value="dash">Stiplet</option><option value="dot">Prikket</option><option value="custom">Brugerdefineret</option></select>
           <select id="cap" title="Linjeender"><option value="round">Runde ender</option><option value="butt">Lige ender</option><option value="square">Firkantede</option></select></div>
         <div class="row"><select id="join" title="Hjørner"><option value="round">Runde hjørner</option><option value="miter">Spidse hjørner</option><option value="bevel">Afskårne</option></select></div>
         <div class="row" id="rowArr"><select id="arrS" title="Pil i starten"><option value="">Start: ingen</option><option value="arrow">Start: pil</option><option value="circle">Start: prik</option></select>
@@ -703,7 +703,8 @@ function paintAttrs(s, defs) {
   const a = { fill, stroke, opacity: s.op < 1 ? s.op : null };
   if (s.stroke) {
     a['stroke-width'] = s.sw; a['stroke-linecap'] = s.cap || 'round'; a['stroke-linejoin'] = s.join || 'round';
-    if (s.dash === 'dash') a['stroke-dasharray'] = `${r2(Math.max(s.sw, .5) * 3)} ${r2(Math.max(s.sw, .5) * 2)}`;
+    if (s.dash === 'custom' && s.dashArr && s.dashArr.length) a['stroke-dasharray'] = s.dashArr.map(r2).join(' ');
+    else if (s.dash === 'dash') a['stroke-dasharray'] = `${r2(Math.max(s.sw, .5) * 3)} ${r2(Math.max(s.sw, .5) * 2)}`;
     if (s.dash === 'dot') { a['stroke-dasharray'] = `0 ${r2(Math.max(s.sw, .5) * 2)}`; a['stroke-linecap'] = 'round'; }
   }
   return a;
@@ -1283,7 +1284,7 @@ function applyStyle(key, doCommit) {
     if (key === 'blend') { if (style.blend === 'normal') delete s.blend; else s.blend = style.blend; }
     if (key === 'sw') s.sw = style.sw;
     if (key === 'op') s.op = style.op;
-    if (key === 'dash') s.dash = style.dash;
+    if (key === 'dash') { s.dash = style.dash; if (style.dash !== 'custom') delete s.dashArr; else if (!s.dashArr) s.dashArr = [Math.max(s.sw, .5) * 4, Math.max(s.sw, .5) * 2]; }
     if (key === 'cap') s.cap = style.cap;
     if (key === 'join') s.join = style.join;
     if (key === 'arrS') s.arrS = style.arrS;
@@ -3098,7 +3099,7 @@ function amParts(el, fw, fh) {
   for (const d of [...dr.children].reverse()) {
     if (d.getAttribute('enabled') !== '1') continue;
     const name = d.getAttribute('name'), mode = d.getAttribute('fillmode'), dop = Math.max(0, Math.min(1, +(d.getAttribute('opacity') ?? 1)));
-    const part = { kind: name === 'Stroke' ? 'stroke' : 'fill', alpha: dop, blend: AM_BLEND[+d.getAttribute('blendmode')] || 'normal', paint: null };
+    const part = { kind: name === 'Stroke' || name === 'Brush' ? 'stroke' : 'fill', alpha: dop, blend: AM_BLEND[+d.getAttribute('blendmode')] || 'normal', paint: null };
     if (mode === '2') {
       const im = d.querySelector(':scope > imagefiller');
       if (!im || part.kind !== 'fill') continue;
@@ -3123,6 +3124,14 @@ function amParts(el, fw, fh) {
       const st = d.querySelector(':scope > style');
       part.cap = st ? ['butt', 'round', 'square'][+st.getAttribute('linecapstyle')] || 'butt' : 'butt';
       part.join = st ? ['miter', 'round', 'bevel'][+st.getAttribute('linejoinstyle')] || 'miter' : 'miter';
+      const dp = [...(st?.querySelector(':scope > linedashpattern')?.children || [])].map(x => +x.getAttribute('linedashgap') || 0);
+      while (dp.length && dp[dp.length - 1] === 0) dp.pop();
+      if (name === 'Stroke' && dp.length && dp.some(v => v > 0)) part.dashArr = dp.length % 2 ? dp.concat(dp) : dp;
+      if (name === 'Brush' || d.getAttribute('smode') === '1') {
+        const br = d.querySelector(':scope > brush');
+        const rd = Math.max(0.01, Math.min(1, +(br?.getAttribute('roundness') ?? 1)));
+        if (rd < 0.98) part.brush = { angle: +(br?.getAttribute('angle') || 0), round: rd };
+      }
       if (d.getAttribute('smode') === '2') {
         const sp = d.querySelector(':scope > strokeprofile');
         const P = amNums(sp?.getAttribute('spplaces')), Rr = amNums(sp?.getAttribute('sprightradius')), Ll = amNums(sp?.getAttribute('spleftradius'));
@@ -3238,6 +3247,77 @@ function amRemap(paint, Mx, fw, fh, box) {
   else if (q.g) { const a = map(q.g[0], q.g[1]), b = map(q.g[2], q.g[3]); q.g = [a[0], a[1], b[0], b[1]]; }
   return q;
 }
+/* Kalligrafisk pensel: en oval pen (bredde w, rundhed r, vinkel a) trukket langs stien */
+function amBrushOutline(subs, w, br) {
+  const out = [], A = w / 2, B = w / 2 * br.round, u = [Math.cos(br.angle), -Math.sin(br.angle)], v = [-u[1], u[0]];
+  const sup = n => { const nu = n[0] * u[0] + n[1] * u[1], nv = n[0] * v[0] + n[1] * v[1], k = Math.sqrt(A * A * nu * nu + B * B * nv * nv) || 1; return [(A * A * nu * u[0] + B * B * nv * v[0]) / k, (A * A * nu * u[1] + B * B * nv * v[1]) / k]; };
+  const ell = (c, from, to, steps) => { const pts = []; for (let i = 0; i <= steps; i++) { const f = from + (to - from) * i / steps; pts.push([c[0] + A * Math.cos(f) * u[0] + B * Math.sin(f) * v[0], c[1] + A * Math.cos(f) * u[1] + B * Math.sin(f) * v[1]]); } return pts; };
+  const angOf = (c, p) => { const d = [p[0] - c[0], p[1] - c[1]]; return Math.atan2((d[0] * v[0] + d[1] * v[1]) / B, (d[0] * u[0] + d[1] * u[1]) / A); };
+  for (const sb of expandSubs(subs)) {
+    const n = sb.nodes, L = n.length, segs = sb.closed ? L : L - 1, pts = [[n[0].x, n[0].y]];
+    for (let j = 0; j < segs; j++) {
+      const a = n[j], c = n[(j + 1) % L], P0 = [a.x, a.y], P3 = [c.x, c.y];
+      if (a.o || c.i) for (let t = 1; t <= 32; t++) pts.push(bez(P0, a.o || P0, c.i || P3, P3, t / 32));
+      else { const len = Math.hypot(P3[0] - P0[0], P3[1] - P0[1]), st = Math.max(1, Math.min(40, Math.ceil(len / Math.max(1, B * 2)))); for (let t = 1; t <= st; t++) pts.push([P0[0] + (P3[0] - P0[0]) * t / st, P0[1] + (P3[1] - P0[1]) * t / st]); }
+    }
+    const q = pts.filter((p, i) => i === 0 || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > 1e-6);
+    if (q.length < 2) continue;
+    const left = [], right = [];
+    for (let i = 0; i < q.length; i++) {
+      const a = q[Math.max(0, i - 1)], b = q[Math.min(q.length - 1, i + 1)], tx = b[0] - a[0], ty = b[1] - a[1], tl = Math.hypot(tx, ty) || 1, nn = [-ty / tl, tx / tl], sp = sup(nn);
+      left.push([q[i][0] + sp[0], q[i][1] + sp[1]]); right.push([q[i][0] - sp[0], q[i][1] - sp[1]]);
+    }
+    let poly;
+    if (sb.closed) { out.push({ closed: true, nodes: nodesFromPoly(simplifyClosed(left, Math.max(0.02, w * 0.01)), true) }); out.push({ closed: true, nodes: nodesFromPoly(simplifyClosed(right.reverse(), Math.max(0.02, w * 0.01)), true) }); continue; }
+    const s0 = q[0], s1 = q[q.length - 1];
+    let a0 = angOf(s0, right[0]), a1 = angOf(s0, left[0]); while (a1 < a0) a1 += 2 * Math.PI;
+    const capS = ell(s0, a0, a1, 12), capS2 = ell(s0, a0, a1 - 2 * Math.PI, 12);
+    const tS = [q[1][0] - s0[0], q[1][1] - s0[1]], mid = capS[6], startCap = ((mid[0] - s0[0]) * tS[0] + (mid[1] - s0[1]) * tS[1]) < 0 ? capS : capS2;
+    let b0 = angOf(s1, left[left.length - 1]), b1 = angOf(s1, right[right.length - 1]); while (b1 < b0) b1 += 2 * Math.PI;
+    const capE = ell(s1, b0, b1, 12), capE2 = ell(s1, b0, b1 - 2 * Math.PI, 12);
+    const tE = [s1[0] - q[q.length - 2][0], s1[1] - q[q.length - 2][1]], mid2 = capE[6], endCap = ((mid2[0] - s1[0]) * tE[0] + (mid2[1] - s1[1]) * tE[1]) > 0 ? capE : capE2;
+    poly = startCap.concat(left, endCap, right.reverse());
+    poly = poly.filter((p, i, arr) => i === 0 || Math.hypot(p[0] - arr[i - 1][0], p[1] - arr[i - 1][1]) > 1e-4);
+    if (poly.length < 3) continue;
+    const sp = simplifyClosed(poly, Math.max(0.02, w * 0.008));
+    if (sp.length >= 3) out.push({ closed: true, nodes: nodesFromPoly(sp, true) });
+  }
+  return out;
+}
+/* Ombryd tekst inde i en form (Amadines "tekst i form") – én tekstlinje pr. linje */
+function amFlowText(t, subs) {
+  const flat = [];
+  for (const sb of expandSubs(subs)) {
+    const n = sb.nodes, L = n.length, segs = sb.closed ? L : L - 1, poly = [[n[0].x, n[0].y]];
+    for (let j = 0; j < segs; j++) { const a = n[j], c = n[(j + 1) % L], P0 = [a.x, a.y], P3 = [c.x, c.y]; if (a.o || c.i) for (let k = 1; k <= 16; k++) poly.push(bez(P0, a.o || P0, c.i || P3, P3, k / 16)); else poly.push(P3); }
+    flat.push(poly);
+  }
+  const span = y => {
+    const xs = [];
+    for (const poly of flat) for (let i = 0; i < poly.length; i++) { const p = poly[i], q = poly[(i + 1) % poly.length]; if ((p[1] <= y && q[1] > y) || (q[1] <= y && p[1] > y)) xs.push(p[0] + (y - p[1]) / (q[1] - p[1]) * (q[0] - p[0])); }
+    xs.sort((a, b) => a - b); if (xs.length < 2) return null;
+    let best = null; for (let i = 0; i + 1 < xs.length; i += 2) if (!best || xs[i + 1] - xs[i] > best[1] - best[0]) best = [xs[i], xs[i + 1]];
+    return best;
+  };
+  let y0 = Infinity, y1 = -Infinity; for (const p of flat) for (const q of p) { y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+  const c = document.createElement('canvas').getContext('2d'); c.font = fontStr(t, t.size);
+  const asc = t.size * 0.78, desc = t.size * 0.22, lh = t.size * 1.2, lines = [];
+  const paras = t.text.split('\n').map(p => p.split(/\s+/).filter(Boolean));
+  let y = y0 + asc, pi = 0, wi = 0;
+  while (pi < paras.length && y + desc <= y1 + 0.01) {
+    const s1 = span(y - asc), s2 = span(y), s3 = span(Math.min(y + desc, y1 - 0.01));
+    const iv = [s1, s2, s3].filter(Boolean);
+    if (iv.length < 3) { y += lh; continue; }
+    const L = Math.max(...iv.map(i => i[0])), R = Math.min(...iv.map(i => i[1]));
+    if (R - L < t.size) { y += lh; continue; }
+    const words = paras[pi]; let line = '';
+    while (wi < words.length) { const tryL = line ? line + ' ' + words[wi] : words[wi]; if (c.measureText(tryL).width <= R - L || !line) { if (!line && c.measureText(tryL).width > R - L) { if (lines.length || R - L > t.size * 4) { line = tryL; wi++; } break; } line = tryL; wi++; } else break; }
+    if (line) lines.push({ text: line, y, x: t.align === 'middle' ? (L + R) / 2 : t.align === 'end' ? R : L });
+    if (wi >= words.length) { pi++; wi = 0; }
+    y += lh;
+  }
+  return lines;
+}
 const amBox = subs => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const sb of subs) for (const n of sb.nodes) { x0 = Math.min(x0, n.x); x1 = Math.max(x1, n.x); y0 = Math.min(y0, n.y); y1 = Math.max(y1, n.y); } return { w: x1 - x0, h: y1 - y0 }; };
 async function importAmadine(buf, fileName) {
   let files;
@@ -3325,6 +3405,22 @@ async function importAmadine(buf, fileName) {
       const ax = t.align === 'middle' ? 0.5 : t.align === 'end' ? 1 : 0, bl = Math.min(t.size * 0.93, h) / h;
       const [x, y] = amApply(Mx, ax, bl);
       const fp = parts.filter(p => p.kind === 'fill' && typeof p.paint === 'string').pop();
+      const layoutType = el.getAttribute('textlayout'), tshape = el.getAttribute('d') ? amTransformSubs(amParseD(el.getAttribute('d')).subs, Mx) : null;
+      const tcolor = fp ? fp.paint : (t.color || '#000000'), top = Math.max(0.02, Math.min(1, op * (fp ? fp.alpha : 1)));
+      if (layoutType === '1' && tshape && tshape.length) {
+        const n0 = tshape[0].nodes[0];
+        emit(withBlend({ ...common, id: uid(), type: 'text', x: n0.x, y: n0.y, path: tshape, text: t.text.replace(/\n/g, ' '), size: t.size, font: t.font, bold: t.bold, italic: t.italic, align: t.align, fill: tcolor, stroke: null, op: top }, fp || { blend: 'normal' }));
+        return;
+      }
+      if (layoutType === '0' && tshape && tshape.length) {
+        const isRect = (() => { const nn = tshape.length === 1 ? tshape[0].nodes : []; return nn.length === 4 && nn.every(p => !p.i && !p.o) && Math.abs(Mx[1]) < 1e-6 && Math.abs(Mx[2]) < 1e-6; })();
+        if (!isRect) {
+          const lines = amFlowText(t, tshape); if (!lines.length) return;
+          const g = common.g || uid('g');
+          for (const ln of lines) emit(withBlend({ ...common, g, id: uid(), type: 'text', x: ln.x, y: ln.y, text: ln.text, size: t.size, font: t.font, bold: t.bold, italic: t.italic, align: t.align, fill: tcolor, stroke: null, op: top }, fp || { blend: 'normal' }));
+          return;
+        }
+      }
       const ts = withBlend({ ...common, id: uid(), type: 'text', x, y, text: t.text, size: t.size, font: t.font, bold: t.bold, italic: t.italic, align: t.align,
         fill: fp ? fp.paint : (t.color || '#000000'), stroke: null, op: Math.max(0.02, Math.min(1, op * (fp ? fp.alpha : 1))) }, fp || { blend: 'normal' });
       const rot = Math.round(Math.atan2(ux[1], ux[0]) * 18000 / Math.PI) / 100; if (rot) ts.rot = rot;
@@ -3346,14 +3442,15 @@ async function importAmadine(buf, fileName) {
     if (!subs.length || !parts.length) return;
     const rule = evenodd ? 'evenodd' : 'nonzero';
     const box = amBox(subs), flat = box.w < 0.01 || box.h < 0.01, tbox = amTightBox(subs);
-    for (const p of parts) if (p.paint && typeof p.paint !== 'string') p.paint = amRemap(p.paint, Mx, fw, fh, p.profile ? amTightBox(amProfileOutline(subs, p.sw, p.profile)) : tbox);
+    for (const p of parts) if (p.paint && typeof p.paint !== 'string') p.paint = amRemap(p.paint, Mx, fw, fh, p.profile ? amTightBox(amProfileOutline(subs, p.sw, p.profile)) : p.brush ? amTightBox(amBrushOutline(subs, p.sw, p.brush)) : tbox);
     const asStroke = p => {
       const sh = { stroke: typeof p.paint === 'string' ? p.paint : p.paint.stops[0][1], sw: p.sw, cap: p.cap, join: p.join };
+      if (p.dashArr) { sh.dash = 'custom'; sh.dashArr = p.dashArr; }
       if (typeof p.paint !== 'string' && !flat) sh.strokeGrad = p.paint;
       return sh;
     };
     const fills = parts.filter(p => p.kind === 'fill'), strokes = parts.filter(p => p.kind === 'stroke');
-    const simple = fills.length <= 1 && strokes.length <= 1 && !fills.some(p => p.image) && !strokes.some(p => p.profile)
+    const simple = fills.length <= 1 && strokes.length <= 1 && !fills.some(p => p.image) && !strokes.some(p => p.profile || p.brush)
       && (parts.length < 2 || (parts[0].kind === 'fill' && parts[1].kind === 'stroke'))
       && parts.every(p => p.alpha >= 0.999 || parts.length === 1) && new Set(parts.map(blendOf)).size === 1;
     if (simple) {
@@ -3374,8 +3471,8 @@ async function importAmadine(buf, fileName) {
         emit(s); continue;
       }
       if (p.kind === 'fill') { emit(withBlend({ ...common, g, id: uid(), type: 'path', subs: clone(subs), fillRule: rule, op: o, fill: p.paint, stroke: null }, p)); continue; }
-      if (p.profile) {
-        const ol = amProfileOutline(subs, p.sw, p.profile); if (!ol.length) continue;
+      if (p.profile || p.brush) {
+        const ol = p.brush ? amBrushOutline(subs, p.sw, p.brush) : amProfileOutline(subs, p.sw, p.profile); if (!ol.length) continue;
         simplified++;
         emit(withBlend({ ...common, g, id: uid(), type: 'path', subs: ol, fillRule: 'nonzero', op: o, fill: p.paint, stroke: null }, p)); continue;
       }

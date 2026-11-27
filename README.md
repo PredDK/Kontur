@@ -5,7 +5,7 @@ Hele programmet ligger i én fil, `index.html`, og kræver ingen installation.
 
 ## Det kan programmet
 
-- **Tegning:** pen med Bézier-kurver, blyant, linje, rektangel, ellipse, polygon/stjerne, tekst (flere linjer og tekst på sti)
+- **Tegning:** pen med Bézier-kurver, blyant, linje, rektangel, ellipse, polygon/stjerne, tekst (flere linjer, tekst på sti og tekst i form, der ombrydes automatisk)
 - **Redigering:** direkte markering af ankerpunkter, runde hjørner (ens eller enkeltvis), saks, saml stier, forenkl sti, rotation, spejling
 - **Stifinder:** forén, minus forreste, skæringspunkt, udelad overlap, forskyd sti, streg → kontur, tekst → konturer, beskæringsmaske
 - **Billeder:** placér PNG/JPG, brug dem som sporingsskabelon, eller auto-spor dem til vektorer
